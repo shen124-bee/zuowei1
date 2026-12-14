@@ -1,0 +1,3141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>우리 반 자리뽑기</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FAF6EE',
+            chalk: '#1F4E3D',
+            chalkDark: '#16382C',
+            wood: '#C89B6E',
+            woodLight: '#F4E6D4',
+            woodBorder: '#DFC3A3',
+          },
+          fontFamily: {
+            sans: ['Katuri', 'Apple SD Gothic Neo', 'Malgun Gothic', 'sans-serif'],
+            display: ['Katuri', 'Apple SD Gothic Neo', 'Malgun Gothic', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* 안동엄마까투리체 (눈누 CDN) */
+    @font-face {
+      font-family: 'Katuri';
+      src: url('https://gcore.jsdelivr.net/gh/projectnoonnu/noonfonts_13@1.0/Katuri.woff') format('woff'),
+           url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_13@1.0/Katuri.woff') format('woff');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      font-family: 'Katuri', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      letter-spacing: 0.025em;
+    }
+
+    body {
+      background-color: #FAF6EE;
+      color: #2C2A29;
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    /* 칠판 질감 및 프레임 */
+    .chalkboard-frame {
+      background: linear-gradient(145deg, #245A46 0%, #1B4435 100%);
+      border: 6px solid #B68352;
+      box-shadow:
+        inset 0 2px 12px rgba(0, 0, 0, 0.35),
+        0 8px 20px rgba(44, 42, 41, 0.14);
+    }
+
+    /* 원목 책상 카드 */
+    .seat-card {
+      perspective: 900px;
+      transition: transform 0.2s ease;
+    }
+
+    .seat-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    .seat-card.flipped .seat-inner {
+      transform: rotateY(180deg);
+    }
+
+    .seat-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .seat-front {
+      background: linear-gradient(180deg, #FFFDF9 0%, #F7EFE2 100%);
+      border: 2px solid #DFC3A3;
+      box-shadow: 0 4px 0 #D3B28C, 0 6px 12px rgba(94, 66, 36, 0.08);
+    }
+
+    .seat-back {
+      background: linear-gradient(135deg, #2D6A54 0%, #1E4D3C 100%);
+      border: 2px solid #B68352;
+      box-shadow: 0 4px 0 #8F633B;
+      transform: rotateY(180deg);
+      color: #F4E6D4;
+    }
+
+    /* 셔플 및 확정 애니메이션 */
+    .seat-card.shuffling .seat-front {
+      border-color: #F59E0B;
+      background: linear-gradient(180deg, #FFFBEB 0%, #FEF3C7 100%);
+      box-shadow: 0 4px 0 #D97706, 0 0 14px rgba(245, 158, 11, 0.28);
+    }
+
+    .seat-card.confirmed .seat-front {
+      animation: popConfirm 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+      border-color: #2E7D5B;
+      background: linear-gradient(180deg, #FFFFFF 0%, #ECFDF5 100%);
+      box-shadow: 0 4px 0 #1F5B42, 0 6px 16px rgba(31, 91, 66, 0.14);
+    }
+
+    /* 저장되어 불러온 좌석 상태 (확정된 화면과 동일한 외형 유지) */
+    .seat-card.assigned .seat-front {
+      border-color: #2E7D5B;
+      background: linear-gradient(180deg, #FFFFFF 0%, #ECFDF5 100%);
+      box-shadow: 0 4px 0 #1F5B42, 0 6px 16px rgba(31, 91, 66, 0.14);
+    }
+
+    @keyframes popConfirm {
+      0% { transform: scale(0.92); }
+      55% { transform: scale(1.07); }
+      100% { transform: scale(1); }
+    }
+
+    /* 카운트다운 펄스 */
+    @keyframes countPop {
+      0% { transform: scale(0.4); opacity: 0; }
+      45% { transform: scale(1.18); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .count-pop {
+      animation: countPop 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 비밀번호 오입력 흔들림 효과 */
+    @keyframes pinShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .pin-shake {
+      animation: pinShake 0.36s ease;
+    }
+
+    /* 수업 화면 모드 (상단 툴바 숨김) */
+    body.presentation-mode #top-header,
+    body.presentation-mode #control-bar {
+      display: none !important;
+    }
+    body.presentation-mode #presentation-exit-btn {
+      display: flex !important;
+    }
+
+    /* 인쇄 스타일 */
+    @media print {
+      body {
+        background: #FFFFFF !important;
+      }
+      #top-header,
+      #control-bar,
+      #presentation-exit-btn,
+      #toast-container,
+      #countdown-overlay,
+      #confetti-canvas,
+      #settings-modal,
+      #secret-modal,
+      #pin-modal {
+        display: none !important;
+      }
+      #classroom-stage {
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+      .seat-front {
+        box-shadow: none !important;
+        border: 2px solid #999 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== 상단 헤더 ==================== -->
+  <header id="top-header" class="w-full bg-white/90 backdrop-blur border-b border-woodBorder/60 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-chalk text-white flex items-center justify-center text-xl shadow-sm">
+          🏫
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl text-stone-800 leading-tight">우리 반 자리뽑기</h1>
+          <p class="text-xs text-stone-500">
+            학생 <strong id="header-student-count" class="text-emerald-700">24</strong>명 ·
+            배치 <strong id="header-layout-name" class="text-stone-700">짝꿍형</strong>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-open-settings" type="button" class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs sm:text-sm transition cursor-pointer flex items-center gap-1.5">
+          <span>⚙️</span><span>교사 설정</span>
+        </button>
+        <button id="btn-presentation" type="button" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs sm:text-sm transition cursor-pointer flex items-center gap-1.5">
+          <span>📺</span><span class="hidden sm:inline">수업 화면</span>
+        </button>
+        <button id="btn-print" type="button" class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs sm:text-sm transition cursor-pointer flex items-center gap-1.5">
+          <span>🖨️</span><span class="hidden sm:inline">인쇄</span>
+        </button>
+        <button id="btn-save-png" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs sm:text-sm transition cursor-pointer flex items-center gap-1.5">
+          <span>🖼️</span><span class="hidden sm:inline">이미지 저장</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 컨트롤 바 ==================== -->
+  <section id="control-bar" class="w-full max-w-6xl mx-auto px-4 pt-4 pb-2">
+    <div class="bg-white rounded-3xl border border-woodBorder/70 shadow-sm p-3.5 sm:p-4 flex flex-col gap-3">
+      <!-- 상단 행: 배치 빠른 전환 & 시점/사운드/연출 -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs text-stone-500 mr-1">배치:</span>
+          <button type="button" data-layout="pairs" class="layout-quick-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm border transition cursor-pointer">짝꿍형</button>
+          <button type="button" data-layout="exam" class="layout-quick-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm border transition cursor-pointer">시험 대형</button>
+          <button type="button" data-layout="groups4" class="layout-quick-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm border transition cursor-pointer">4인 모둠</button>
+          <button type="button" data-layout="ushape" class="layout-quick-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm border transition cursor-pointer">ㄷ자형</button>
+          <button type="button" data-layout="custom" class="layout-quick-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm border transition cursor-pointer">자유 배치</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-toggle-view" type="button" class="px-3 py-1.5 rounded-xl bg-stone-50 hover:bg-stone-100 border border-stone-200 text-stone-700 text-xs sm:text-sm transition cursor-pointer flex items-center gap-1.5">
+            <span>🔄</span><span id="view-mode-label">학생 시점</span>
+          </button>
+
+          <button id="btn-toggle-sound" type="button" class="px-3 py-1.5 rounded-xl bg-stone-50 hover:bg-stone-100 border border-stone-200 text-stone-700 text-xs sm:text-sm transition cursor-pointer flex items-center gap-1">
+            <span id="sound-icon">🔊</span><span id="sound-label">효과음</span>
+          </button>
+
+          <select id="anim-mode-select" aria-label="연출 방식 선택" class="px-3 py-1.5 rounded-xl bg-stone-50 border border-stone-200 text-stone-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer">
+            <option value="sequential">🎰 순차 확정</option>
+            <option value="countdown">⏱️ 카운트다운 공개</option>
+            <option value="flip">🃏 카드 뒤집기</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 하단 행: 메인 뽑기 버튼 -->
+      <div class="flex flex-col items-center gap-2 pt-2 border-t border-stone-100">
+        <div class="w-full flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+          <button id="btn-draw-seats" type="button" class="flex-1 sm:flex-none sm:min-w-[240px] px-6 py-3 rounded-2xl bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 text-white text-base sm:text-lg shadow-md active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2">
+            <span>🎲</span><span>자리 뽑기 시작!</span>
+          </button>
+          <button id="btn-save-seats" type="button" class="px-5 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-sm sm:text-base shadow-sm active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-1.5">
+            <span>💾</span><span>현재 자리 저장</span>
+          </button>
+          <button id="btn-reset-seats" type="button" class="px-4 py-3 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-sm transition cursor-pointer">
+            ↺ 빈 자리로 초기화
+          </button>
+        </div>
+        <div id="saved-seat-status" class="text-xs text-stone-500 text-center">
+          아직 저장된 자리가 없습니다. 자리를 뽑으면 자동으로 저장되어 다른 기기에서도 그대로 볼 수 있습니다.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 교실 무대 (칠판 + 좌석 배치도) ==================== -->
+  <main id="classroom-stage" class="flex-1 w-full max-w-6xl mx-auto px-4 py-4 sm:py-6 flex flex-col items-center justify-center gap-5 sm:gap-6">
+    <!-- 칠판 영역 (빠르게 3번 클릭 시 교사 전용 비밀 지정석 진입) -->
+    <div id="chalkboard-wrapper" class="order-1 w-full max-w-2xl">
+      <div id="chalkboard-area" class="chalkboard-frame relative rounded-2xl px-6 py-4 text-center select-none cursor-default">
+        <div class="flex items-center justify-between text-emerald-200/75 text-xs mb-1">
+          <span id="chalkboard-date"></span>
+          <span id="view-badge">▲ 학생 시점 (칠판이 위쪽에 있습니다)</span>
+        </div>
+        <div class="text-white text-2xl sm:text-3xl tracking-[0.45em] pl-[0.45em] py-0.5">칠 판</div>
+        <!-- 교사 확인용 초미세 점 (4px, 학생 눈에는 보이지 않음) -->
+        <span id="chalk-tiny-dot" class="hidden absolute right-2 bottom-2 w-1 h-1 rounded-full bg-emerald-300/60"></span>
+      </div>
+    </div>
+
+    <!-- 좌석 그리드 영역 -->
+    <div id="seat-grid-wrapper" class="order-2 w-full flex flex-col items-center gap-3">
+      <div id="seat-count-warning" class="hidden w-full max-w-3xl px-4 py-2.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm text-center"></div>
+      <div id="seat-grid" class="w-full flex flex-col items-center gap-2.5 sm:gap-3.5"></div>
+    </div>
+  </main>
+
+  <!-- ==================== 수업 화면 모드 복귀 버튼 ==================== -->
+  <button id="presentation-exit-btn" type="button" class="hidden fixed top-4 right-4 z-40 px-4 py-2 rounded-2xl bg-stone-900/80 hover:bg-stone-900 text-white text-xs sm:text-sm shadow-lg items-center gap-2 transition cursor-pointer">
+    <span>↩️</span><span>메뉴 보기 (ESC)</span>
+  </button>
+
+  <!-- ==================== 카운트다운 오버레이 ==================== -->
+  <div id="countdown-overlay" class="hidden fixed inset-0 z-40 bg-stone-900/45 backdrop-blur-[2px] flex items-center justify-center pointer-events-none">
+    <div id="countdown-number" class="text-[9rem] sm:text-[13rem] text-white drop-shadow-[0_10px_25px_rgba(0,0,0,0.45)] select-none">3</div>
+  </div>
+
+  <!-- ==================== 폭죽 캔버스 & 토스트 ==================== -->
+  <canvas id="confetti-canvas" class="fixed inset-0 z-40 pointer-events-none"></canvas>
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== 교사 설정 모달 ==================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-stone-900/55 backdrop-blur-[2px] items-center justify-center p-3 sm:p-5">
+    <div class="bg-white w-full max-w-3xl max-h-[90vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col border border-stone-200">
+      <!-- 모달 헤더 -->
+      <div class="px-6 py-4 bg-white border-b border-stone-200 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">⚙️</span>
+          <h2 class="text-lg sm:text-xl text-stone-800">교사 설정</h2>
+        </div>
+        <button id="btn-close-settings" type="button" class="w-9 h-9 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 flex items-center justify-center transition cursor-pointer">✕</button>
+      </div>
+
+      <!-- 모달 탭 -->
+      <div class="px-6 pt-3 bg-stone-50 border-b border-stone-200 flex gap-2 overflow-x-auto">
+        <button type="button" data-tab="students" class="settings-tab px-4 py-2.5 rounded-t-xl text-sm border-b-2 transition cursor-pointer whitespace-nowrap">👥 학생 명단 관리</button>
+        <button type="button" data-tab="layout" class="settings-tab px-4 py-2.5 rounded-t-xl text-sm border-b-2 transition cursor-pointer whitespace-nowrap">🪑 자유 자리배치</button>
+        <button type="button" data-tab="history" class="settings-tab px-4 py-2.5 rounded-t-xl text-sm border-b-2 transition cursor-pointer whitespace-nowrap">📂 저장된 자리</button>
+        <button type="button" data-tab="secret" class="settings-tab px-4 py-2.5 rounded-t-xl text-sm border-b-2 transition cursor-pointer whitespace-nowrap">🎯 지정석 (1~3차)</button>
+        <button type="button" data-tab="sync" class="settings-tab px-4 py-2.5 rounded-t-xl text-sm border-b-2 transition cursor-pointer whitespace-nowrap">☁️ 기기 자동 연동</button>
+        <button type="button" data-tab="security" class="settings-tab px-4 py-2.5 rounded-t-xl text-sm border-b-2 transition cursor-pointer whitespace-nowrap">🔒 비밀번호</button>
+        <button type="button" data-tab="help" class="settings-tab px-4 py-2.5 rounded-t-xl text-sm border-b-2 transition cursor-pointer whitespace-nowrap">💡 도움말 / 단축키</button>
+      </div>
+
+      <!-- 모달 본문 -->
+      <div class="p-6 overflow-y-auto flex-1 bg-cream/60">
+        <!-- 탭 1: 학생 명단 관리 -->
+        <div id="tab-panel-students" class="settings-panel space-y-5">
+          <div class="bg-white p-4 rounded-2xl border border-stone-200 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <label for="input-student-count" class="block text-sm text-stone-700">학생 수 (10 ~ 40명)</label>
+              <p class="text-xs text-stone-500">인원 수를 바꾸면 자리 배치도 자동으로 맞춰집니다.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-count-minus" type="button" class="w-9 h-9 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-lg cursor-pointer">-</button>
+              <input id="input-student-count" type="number" min="10" max="40" value="24" class="w-20 text-center py-1.5 rounded-xl border border-stone-300 bg-stone-50 text-base focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+              <button id="btn-count-plus" type="button" class="w-9 h-9 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-lg cursor-pointer">+</button>
+            </div>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl border border-stone-200 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="textarea-students" class="text-sm text-stone-700">학생 이름 목록 (한 줄에 한 명 또는 쉼표로 구분)</label>
+              <div class="flex flex-wrap gap-2">
+                <button id="btn-fill-numbers" type="button" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs transition cursor-pointer">1번~N번 자동 생성</button>
+                <button id="btn-fill-sample" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs transition cursor-pointer">예시 이름 채우기</button>
+              </div>
+            </div>
+            <textarea
+              id="textarea-students"
+              rows="8"
+              placeholder="김민준&#10;이서연&#10;박도윤&#10;..."
+              class="w-full p-3.5 rounded-2xl border border-stone-300 bg-stone-50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 leading-relaxed"
+            ></textarea>
+            <div class="flex items-center justify-between text-xs text-stone-500">
+              <span>입력된 이름 수: <strong id="parsed-name-count" class="text-emerald-700">24</strong>명 (부족한 인원은 번호로 자동 채워집니다)</span>
+              <button id="btn-apply-students" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm transition cursor-pointer">명단 저장 및 적용</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 탭 2: 자유 자리배치 -->
+        <div id="tab-panel-layout" class="settings-panel hidden space-y-4">
+          <div class="bg-white p-4 rounded-2xl border border-stone-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="flex items-center gap-2 text-sm text-stone-700">
+                <span>가로(열):</span>
+                <select id="custom-cols-select" class="px-3 py-1.5 rounded-xl border border-stone-300 bg-stone-50 cursor-pointer">
+                  <option value="3">3열</option>
+                  <option value="4">4열</option>
+                  <option value="5">5열</option>
+                  <option value="6" selected>6열</option>
+                  <option value="7">7열</option>
+                  <option value="8">8열</option>
+                </select>
+              </label>
+              <label class="flex items-center gap-2 text-sm text-stone-700">
+                <span>세로(행):</span>
+                <select id="custom-rows-select" class="px-3 py-1.5 rounded-xl border border-stone-300 bg-stone-50 cursor-pointer">
+                  <option value="3">3행</option>
+                  <option value="4" selected>4행</option>
+                  <option value="5">5행</option>
+                  <option value="6">6행</option>
+                  <option value="7">7행</option>
+                  <option value="8">8행</option>
+                </select>
+              </label>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="custom-active-count" class="text-xs px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800">활성 좌석: 24 / 학생 24명</span>
+              <button id="btn-custom-fill-all" type="button" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs cursor-pointer">전체 켜기</button>
+              <button id="btn-custom-clear-all" type="button" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs cursor-pointer">전체 끄기</button>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-stone-200 flex flex-col items-center gap-3">
+            <p class="text-xs text-stone-500">아래 칸을 클릭해서 책상을 놓거나(초록) 비울(회색) 수 있습니다.</p>
+            <div class="w-full max-w-md py-1.5 rounded-xl bg-chalk text-white text-center text-xs tracking-widest">칠 판 (앞쪽)</div>
+            <div id="custom-layout-grid" class="w-full max-w-xl"></div>
+          </div>
+        </div>
+
+        <!-- 탭 2-2: 저장된 자리 기록 -->
+        <div id="tab-panel-history" class="settings-panel hidden space-y-4">
+          <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base text-stone-900">📂 저장된 자리배치 기록 (최대 8개)</h3>
+                <p class="text-xs text-stone-500 mt-0.5">교실에서 뽑고 저장한 자리배치를 교무실 PC에서 언제든 다시 불러와 확인할 수 있습니다.</p>
+              </div>
+              <button id="btn-history-save-now" type="button" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs transition cursor-pointer">
+                💾 현재 화면 기록에 추가
+              </button>
+            </div>
+            <div id="saved-history-list" class="space-y-2.5 pt-2"></div>
+          </div>
+        </div>
+
+        <!-- 탭 3: 교사 전용 지정석 (1~3차) -->
+        <div id="tab-panel-secret" class="settings-panel hidden space-y-4">
+          <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base text-stone-900">🤫 교사 전용 비밀 지정석 (최대 3회차)</h3>
+                <p class="text-xs text-stone-500 mt-0.5">학생 화면에는 완전 랜덤 뽑기와 100% 동일하게 보이며, 재뽑기 시 1차 → 2차 → 3차 순으로 적용됩니다.</p>
+              </div>
+              <span id="settings-secret-next-badge" class="px-3 py-1 rounded-xl text-xs bg-amber-100 text-amber-900">▶ 다음 뽑기: 미지정 (랜덤)</span>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-stone-100">
+              <div class="flex flex-wrap items-center gap-4">
+                <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                  <div class="relative">
+                    <input id="settings-secret-enabled" type="checkbox" class="sr-only peer" />
+                    <div class="w-11 h-6 bg-stone-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                  </div>
+                  <span class="text-sm text-stone-800">지정석 적용 켜기</span>
+                </label>
+
+                <label class="flex items-center gap-2 cursor-pointer select-none text-xs sm:text-sm text-stone-700">
+                  <input id="settings-secret-auto-advance" type="checkbox" class="w-4 h-4 accent-emerald-600 rounded cursor-pointer" checked />
+                  <span>재뽑기 시 1차→2차→3차→랜덤 자동 전환</span>
+                </label>
+              </div>
+
+              <button id="btn-settings-secret-reset" type="button" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs transition cursor-pointer">
+                ↺ 1차부터 다시 시작
+              </button>
+            </div>
+          </div>
+
+          <!-- 1차 / 2차 / 3차 지정안 요약 카드 -->
+          <div id="settings-secret-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+
+          <div class="bg-emerald-50/75 p-4 rounded-2xl border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs text-emerald-900 space-y-1">
+              <p><strong>💡 빠른 열기 단축키:</strong> 메인 화면에서 <strong>칠판을 빠르게 3번 클릭</strong>하거나 <strong>Shift + S</strong>로도 바로 열 수 있습니다.</p>
+              <p class="text-emerald-800/80">메인 화면에는 지정석 관련 버튼이나 표시가 전혀 노출되지 않습니다.</p>
+            </div>
+            <button id="btn-open-secret-from-settings" type="button" class="px-4 py-2.5 rounded-xl bg-chalk hover:bg-chalkDark text-white text-xs sm:text-sm transition cursor-pointer shadow-sm shrink-0">
+              🪑 1~3차 지정석 배치 열기
+            </button>
+          </div>
+        </div>
+
+        <!-- 탭 4: 기기 자동 연동 -->
+        <div id="tab-panel-sync" class="settings-panel hidden space-y-4">
+          <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base text-stone-900">☁️ 교무실 PC ↔ 교실 PC 실시간 자동 연동</h3>
+                <p class="text-xs text-stone-500 mt-0.5">우리 반 전용 코드를 한 번만 연결해 두면, 어디서 수정하든 교실 PC에 자동 반영됩니다.</p>
+              </div>
+              <span id="sync-status-badge" class="px-3 py-1 rounded-xl text-xs bg-stone-100 text-stone-600">⏳ 연결 확인 중...</span>
+            </div>
+
+            <div class="space-y-2">
+              <label for="input-sync-room-code" class="block text-xs sm:text-sm text-stone-700">우리 반 연동 코드 (예: 5학년3반, sun302 등 기억하기 쉬운 단어)</label>
+              <div class="flex flex-wrap items-center gap-2">
+                <input
+                  id="input-sync-room-code"
+                  type="text"
+                  maxlength="32"
+                  placeholder="예: 5학년3반"
+                  class="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl border border-stone-300 bg-stone-50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+                <button id="btn-sync-random-code" type="button" class="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs sm:text-sm transition cursor-pointer">랜덤 코드</button>
+                <button id="btn-sync-connect" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm transition cursor-pointer">연결하기</button>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3">
+              <p class="text-xs text-stone-500">교실 PC 즐겨찾기에 아래 고정 링크를 <strong>딱 한 번만</strong> 등록해 두세요.</p>
+              <button id="btn-sync-copy-link" type="button" class="px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs sm:text-sm transition cursor-pointer">📌 교실 PC 고정 링크 복사</button>
+            </div>
+          </div>
+
+          <div class="bg-emerald-50/70 p-4 rounded-2xl border border-emerald-200 text-xs sm:text-sm text-emerald-950 space-y-1.5">
+            <p class="font-normal">✨ <strong>이렇게 쓰면 가장 편해요!</strong></p>
+            <ol class="list-decimal pl-5 space-y-1 text-emerald-900/90">
+              <li>선생님만의 <strong>우리 반 연동 코드</strong>를 정하고 <strong>연결하기</strong>를 누릅니다.</li>
+              <li><strong>교실 PC 고정 링크 복사</strong>를 눌러 교실 컴퓨터 즐겨찾기(또는 바탕화면)에 한 번만 고정해 둡니다.</li>
+              <li>이후부터는 교무실 PC나 핸드폰에서 같은 코드(또는 고정 링크)로 들어와 설정을 바꾸면, 링크를 옮길 필요 없이 교실 컴퓨터에 <strong>바로 자동 반영</strong>됩니다.</li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- 탭 4: 비밀번호 잠금 설정 -->
+        <div id="tab-panel-security" class="settings-panel hidden space-y-4">
+          <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-4">
+            <div>
+              <h3 class="text-base text-stone-900">🔒 교사 설정 잠금 관리</h3>
+              <p class="text-xs text-stone-500 mt-0.5">학생들이 쉬는 시간이나 수업 중에 설정을 임의로 바꾸지 못하도록 비밀번호로 보호합니다.</p>
+            </div>
+
+            <div class="space-y-3 pt-2 border-t border-stone-100">
+              <label class="flex items-center justify-between gap-3 cursor-pointer select-none">
+                <div>
+                  <span class="block text-sm text-stone-800">교사 설정 열 때 비밀번호 확인</span>
+                  <span class="block text-xs text-stone-500">⚙️ 교사 설정 및 자유 배치 편집 진입 시 비밀번호를 묻습니다.</span>
+                </div>
+                <div class="relative shrink-0">
+                  <input id="toggle-pin-enabled" type="checkbox" class="sr-only peer" checked />
+                  <div class="w-11 h-6 bg-stone-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                </div>
+              </label>
+
+              <label class="flex items-center justify-between gap-3 cursor-pointer select-none pt-2 border-t border-stone-100">
+                <div>
+                  <span class="block text-sm text-stone-800">비밀 지정석 창도 비밀번호로 잠그기</span>
+                  <span class="block text-xs text-stone-500">칠판 3번 클릭 / Shift+S 진입 시에도 비밀번호를 확인합니다.</span>
+                </div>
+                <div class="relative shrink-0">
+                  <input id="toggle-pin-secret" type="checkbox" class="sr-only peer" />
+                  <div class="w-11 h-6 bg-stone-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-3.5">
+            <div>
+              <h3 class="text-base text-stone-900">🔑 비밀번호 변경</h3>
+              <p class="text-xs text-stone-500 mt-0.5">초기 비밀번호는 <strong class="text-emerald-700">1234</strong>입니다. 선생님만 아는 비밀번호(숫자/문자 4~16자)로 변경해 주세요.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label for="input-pin-current" class="block text-xs text-stone-600 mb-1">현재 비밀번호</label>
+                <input
+                  id="input-pin-current"
+                  type="password"
+                  autocomplete="off"
+                  maxlength="16"
+                  placeholder="현재 비밀번호"
+                  class="w-full px-3.5 py-2 rounded-xl border border-stone-300 bg-stone-50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+              <div>
+                <label for="input-pin-new" class="block text-xs text-stone-600 mb-1">새 비밀번호 (4~16자)</label>
+                <input
+                  id="input-pin-new"
+                  type="password"
+                  autocomplete="new-password"
+                  maxlength="16"
+                  placeholder="새 비밀번호"
+                  class="w-full px-3.5 py-2 rounded-xl border border-stone-300 bg-stone-50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+              <div>
+                <label for="input-pin-confirm" class="block text-xs text-stone-600 mb-1">새 비밀번호 확인</label>
+                <input
+                  id="input-pin-confirm"
+                  type="password"
+                  autocomplete="new-password"
+                  maxlength="16"
+                  placeholder="한 번 더 입력"
+                  class="w-full px-3.5 py-2 rounded-xl border border-stone-300 bg-stone-50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <p id="pin-change-msg" class="text-xs text-stone-500">변경된 비밀번호는 연동된 교실 PC에도 자동 반영됩니다.</p>
+              <button id="btn-change-pin" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm transition cursor-pointer">비밀번호 변경하기</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 탭 5: 도움말 및 단축키 -->
+        <div id="tab-panel-help" class="settings-panel hidden space-y-4">
+          <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-3 text-sm text-stone-700">
+            <h3 class="text-base text-stone-900">📌 기본 사용 안내</h3>
+            <ul class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-stone-600">
+              <li><strong>학생 명단 관리:</strong> 10명~40명까지 자유롭게 설정할 수 있으며 자동으로 저장됩니다.</li>
+              <li><strong>자리배치 형식:</strong> 짝꿍형, 시험 대형, 4인 모둠, ㄷ자형 프리셋 외에도 자유 배치에서 원하는 모양으로 좌석을 켜고 끌 수 있습니다.</li>
+              <li><strong>수업 화면 모드:</strong> 상단 메뉴를 숨기고 교실 배치도만 크게 띄웁니다. <kbd class="px-1.5 py-0.5 rounded bg-stone-100 border border-stone-300 text-xs">ESC</kbd> 키를 누르면 바로 복귀합니다.</li>
+            </ul>
+          </div>
+
+          <div class="bg-emerald-50/70 p-5 rounded-2xl border border-emerald-200 space-y-3 text-sm text-emerald-950">
+            <h3 class="text-base">🔐 교사 전용 비밀 지정석 안내</h3>
+            <ul class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-emerald-900/90">
+              <li>메인 화면 상단의 <strong>칠판 영역을 빠르게 3번 클릭</strong>하거나 키보드 <kbd class="px-1.5 py-0.5 rounded bg-white border border-emerald-300 text-xs">Shift + S</kbd>를 누르면 비밀 지정석 창이 열립니다.</li>
+              <li>최대 <strong>3개 회차(1차·2차·3차 지정안)</strong>를 미리 저장해 둘 수 있어, 학생들이 다시 뽑기를 요청해도 위치가 바뀌면서 선생님이 의도한 배치가 자연스럽게 나옵니다.</li>
+              <li><strong>기기 자동 연동</strong>을 설정해 두면 교무실 PC나 핸드폰에서 수정한 비밀 지정석도 교실 PC에 알림 없이 조용히 실시간 반영됩니다.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- 모달 푸터 -->
+      <div class="px-6 py-3.5 bg-white border-t border-stone-200 flex justify-end">
+        <button id="btn-settings-done" type="button" class="px-5 py-2 rounded-xl bg-stone-800 hover:bg-stone-900 text-white text-sm transition cursor-pointer">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 교사 전용 비밀 지정석 모달 ==================== -->
+  <div id="secret-modal" class="hidden fixed inset-0 z-[55] bg-stone-900/60 backdrop-blur-[2px] items-center justify-center p-3 sm:p-5">
+    <div class="bg-white w-full max-w-4xl max-h-[92vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col border border-stone-300">
+      <!-- 모달 헤더 -->
+      <div class="px-6 py-4 bg-chalkDark text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">🤫</span>
+          <div>
+            <h2 class="text-lg sm:text-xl leading-tight">교사 전용 비밀 지정석 설정</h2>
+            <p class="text-xs text-emerald-200/85">학생 화면에는 랜덤 셔플과 100% 동일하게 보입니다.</p>
+          </div>
+        </div>
+        <button id="btn-close-secret" type="button" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer">✕</button>
+      </div>
+
+      <!-- 옵션 바 -->
+      <div class="px-6 py-3 bg-stone-100 border-b border-stone-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-4">
+          <!-- 비밀 배정 ON/OFF 토글 -->
+          <label class="flex items-center gap-2.5 cursor-pointer select-none">
+            <div class="relative">
+              <input id="secret-enabled-toggle" type="checkbox" class="sr-only peer" />
+              <div class="w-11 h-6 bg-stone-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+            </div>
+            <span class="text-sm text-stone-800">비밀 배정 적용</span>
+          </label>
+
+          <!-- 뽑기마다 다음 지정안으로 자동 전환 -->
+          <label class="flex items-center gap-2 cursor-pointer select-none text-sm text-stone-700">
+            <input id="secret-auto-advance" type="checkbox" class="w-4 h-4 accent-emerald-600 rounded cursor-pointer" checked />
+            <span>재뽑기 시 다음 지정안(1차→2차→3차→랜덤) 자동 전환</span>
+          </label>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span id="secret-assigned-count" class="text-xs px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800">1차 지정됨: 0명</span>
+          <button id="btn-secret-clear-slot" type="button" class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs transition cursor-pointer">현재 차수 비우기</button>
+          <button id="btn-secret-clear-all" type="button" class="px-3 py-1.5 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs transition cursor-pointer">1~3차 모두 비우기</button>
+        </div>
+      </div>
+
+      <!-- 1차 / 2차 / 3차 지정안 선택 탭 바 -->
+      <div class="px-6 py-2.5 bg-white border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5" id="secret-slot-tabs">
+          <button type="button" data-slot="0" class="secret-slot-tab px-3.5 py-1.5 rounded-xl text-xs sm:text-sm border-2 transition cursor-pointer">
+            1차 지정안 <span class="slot-badge ml-1 text-[11px] opacity-80">(0명)</span>
+          </button>
+          <button type="button" data-slot="1" class="secret-slot-tab px-3.5 py-1.5 rounded-xl text-xs sm:text-sm border-2 transition cursor-pointer">
+            2차 지정안 <span class="slot-badge ml-1 text-[11px] opacity-80">(0명)</span>
+          </button>
+          <button type="button" data-slot="2" class="secret-slot-tab px-3.5 py-1.5 rounded-xl text-xs sm:text-sm border-2 transition cursor-pointer">
+            3차 지정안 <span class="slot-badge ml-1 text-[11px] opacity-80">(0명)</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs">
+          <span id="secret-next-indicator" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900">
+            ▶ 다음 뽑기: 1차 적용
+          </span>
+          <button id="btn-secret-reset-order" type="button" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 transition cursor-pointer" title="다음 뽑기 적용 순서를 1차부터 다시 시작합니다">
+            ↺ 1차부터 시작
+          </button>
+        </div>
+      </div>
+
+      <!-- 좌석 배치 미니맵 & 학생 선택 -->
+      <div class="p-5 overflow-y-auto flex-1 bg-cream flex flex-col items-center gap-3.5">
+        <!-- 다른 차수 지정 학생 참고 안내 -->
+        <div id="secret-other-slots-hint" class="hidden w-full max-w-3xl px-3.5 py-2 rounded-xl bg-emerald-50/90 border border-emerald-200 text-xs text-emerald-900 flex flex-wrap items-center gap-1.5"></div>
+
+        <div class="w-full max-w-md py-1.5 rounded-xl bg-chalk text-white text-center text-sm tracking-widest">
+          칠 판 (앞쪽 기준)
+        </div>
+
+        <div id="secret-seat-grid" class="w-full max-w-3xl"></div>
+
+        <!-- 선택된 좌석 학생 배정 바 -->
+        <div id="secret-picker-bar" class="hidden w-full max-w-3xl p-4 rounded-2xl bg-white border-2 border-emerald-500 shadow-md flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span id="secret-selected-coord" class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 text-xs sm:text-sm">1차 · 1행 1열</span>
+            <select id="secret-student-select" class="px-3 py-2 rounded-xl border border-stone-300 bg-stone-50 text-sm min-w-[170px] focus:outline-none focus:ring-2 focus:ring-emerald-600"></select>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-secret-assign-confirm" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm transition cursor-pointer">이 자리에 지정</button>
+            <button id="btn-secret-assign-remove" type="button" class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs sm:text-sm transition cursor-pointer">지정 해제</button>
+          </div>
+        </div>
+
+        <!-- 교실 PC 실시간 자동 연동 패널 -->
+        <div class="w-full max-w-3xl mt-2 p-4 rounded-2xl bg-white border border-stone-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm text-stone-800">☁️ 교실 PC 실시간 자동 연동</h3>
+              <p class="text-xs text-stone-500">여기서 지정석을 수정하면 자동 저장되어 교실 PC에 알림 없이 조용히 반영됩니다.</p>
+            </div>
+            <span id="secret-sync-status" class="px-3 py-1 rounded-xl text-xs bg-stone-100 text-stone-600">⏳ 연결 확인 중...</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-stone-100">
+            <span class="text-xs text-stone-600 shrink-0">연동 코드:</span>
+            <input
+              id="secret-room-code-input"
+              type="text"
+              maxlength="32"
+              placeholder="우리 반 코드 입력 (예: 5학년3반)"
+              class="flex-1 min-w-[160px] px-3 py-2 rounded-xl border border-stone-300 bg-stone-50 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+            <button id="btn-secret-connect-room" type="button" class="px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-900 text-white text-xs transition cursor-pointer">연결</button>
+            <button id="btn-secret-copy-link" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs transition cursor-pointer">📌 교실 PC 고정 링크 복사</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 모달 푸터 -->
+      <div class="px-6 py-3.5 bg-white border-t border-stone-200 flex items-center justify-between gap-3">
+        <span class="text-xs text-stone-500">좌석을 클릭하여 1~3차 지정석을 각각 설정할 수 있습니다.</span>
+        <button id="btn-secret-done" type="button" class="px-5 py-2 rounded-xl bg-chalk hover:bg-chalkDark text-white text-sm transition cursor-pointer">저장 후 닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 교사 비밀번호 확인 모달 ==================== -->
+  <div id="pin-modal" class="hidden fixed inset-0 z-[60] bg-stone-900/55 backdrop-blur-[2px] items-center justify-center p-4">
+    <div id="pin-modal-box" class="bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-stone-200 overflow-hidden">
+      <div class="px-6 py-4 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">🔒</span>
+          <h2 id="pin-modal-title" class="text-lg text-stone-800">교사 비밀번호 확인</h2>
+        </div>
+        <button id="btn-close-pin" type="button" class="w-8 h-8 rounded-xl bg-stone-200/70 hover:bg-stone-300 text-stone-700 flex items-center justify-center transition cursor-pointer">✕</button>
+      </div>
+
+      <form id="pin-verify-form" class="p-6 space-y-4 bg-cream/60">
+        <p class="text-xs sm:text-sm text-stone-600 text-center">교사 전용 메뉴입니다. 비밀번호를 입력해 주세요.</p>
+        <div>
+          <input
+            id="input-pin-verify"
+            type="password"
+            autocomplete="off"
+            maxlength="16"
+            placeholder="비밀번호 입력"
+            class="w-full text-center tracking-[0.35em] text-lg py-3 px-4 rounded-2xl border-2 border-stone-300 bg-white focus:outline-none focus:border-emerald-600 transition"
+          />
+          <p id="pin-verify-error" class="hidden mt-2 text-xs text-rose-600 text-center">비밀번호가 일치하지 않습니다. 다시 입력해 주세요.</p>
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button id="btn-cancel-pin" type="button" class="flex-1 py-2.5 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-700 text-sm transition cursor-pointer">취소</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm transition cursor-pointer shadow-sm">확인</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 환경 설정 및 클라우드 상태 ====================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig =
+      typeof __firebase_config !== 'undefined' && __firebase_config
+        ? typeof __firebase_config === 'string'
+          ? JSON.parse(__firebase_config)
+          : __firebase_config
+        : null;
+    const initialAuthToken =
+      typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+    const clientId =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `client-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    let db = null;
+    let auth = null;
+    let fsApi = null;
+    let currentUser = null;
+    let unsubscribeRoom = null;
+    let saveDebounceTimer = null;
+    let pendingRemoteRender = false;
+
+    const SAMPLE_NAMES = [
+      '김민준', '이서연', '박도윤', '최서윤', '정시우', '강지우',
+      '조하준', '윤서현', '장주원', '임하은', '한지호', '오민서',
+      '서준서', '신유진', '권예준', '황지민', '안건우', '송수아',
+      '류현우', '전채원', '홍우진', '고은서', '문선우', '양다은',
+      '손유준', '배소윤', '백연우', '허예린', '유지훈', '남아윤',
+      '심승현', '노지아', '하태윤', '곽시은', '성민재', '차윤서',
+      '주은우', '우하린', '구현준', '민서아'
+    ];
+
+    const LAYOUT_LABELS = {
+      pairs: '짝꿍형',
+      exam: '시험 대형',
+      groups4: '4인 모둠',
+      ushape: 'ㄷ자형',
+      custom: '자유 배치',
+    };
+
+    // ==================== 전역 상태 ====================
+    const state = {
+      studentCount: 24,
+      students: SAMPLE_NAMES.slice(0, 24),
+      layoutType: 'pairs',
+      rows: 4,
+      cols: 6,
+      activeMask: [],
+      seatAssignments: {}, // key: "r-c", value: studentName
+      lastSavedAt: null, // 마지막 뽑기/저장 시각 (ms)
+      savedHistory: [], // 저장된 자리배치 스냅샷 목록 (최대 8개)
+      viewMode: 'student', // 'student' | 'teacher'
+      animMode: 'sequential', // 'sequential' | 'countdown' | 'flip'
+      soundEnabled: true,
+      isDrawing: false,
+
+      // 비밀 지정석 상태 (최대 3개 회차 저장 지원)
+      secretEnabled: false,
+      secretAutoAdvance: true,
+      secretSlots: [{}, {}, {}], // [0]: 1차, [1]: 2차, [2]: 3차
+      secretEditSlot: 0,
+      secretNextSlot: 0, // 0, 1, 2 또는 3(모두 소진 후 랜덤)
+
+      // 기기 자동 연동 코드
+      roomCode: 'our-class',
+
+      // 교사 비밀번호 잠금 설정
+      teacherPin: '1234',
+      pinEnabled: true,
+      pinProtectSecret: false,
+    };
+
+    // ==================== 날짜/시간 포맷 유틸 ====================
+    function formatDateTime(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const min = String(d.getMinutes()).padStart(2, '0');
+      return `${yyyy}.${mm}.${dd} ${hh}:${min}`;
+    }
+
+    // ==================== Web Audio API 효과음 ====================
+    let audioCtx = null;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        if (type === 'tick') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520 + Math.random() * 140, now);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.05);
+        } else if (type === 'lock') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.exponentialRampToValueAtTime(990, now + 0.09);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (type === 'count') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(440, now);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        } else if (type === 'fanfare') {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            const start = now + idx * 0.085;
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(0.14, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.36);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.38);
+          });
+        }
+      } catch (e) {
+        // 오디오 재생 불가 환경 무시
+      }
+    }
+
+    // ==================== 토스트 알림 ====================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colorClass =
+        type === 'success'
+          ? 'bg-emerald-700 text-white'
+          : type === 'error'
+          ? 'bg-rose-600 text-white'
+          : 'bg-stone-800 text-white';
+
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl shadow-lg text-xs sm:text-sm ${colorClass} transition-all duration-300 opacity-0 translate-y-2`;
+      el.textContent = message;
+      container.appendChild(el);
+
+      requestAnimationFrame(() => {
+        el.classList.remove('opacity-0', 'translate-y-2');
+      });
+
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    // ==================== 안전한 클립보드 복사 ====================
+    function copyTextToClipboard(text) {
+      return new Promise((resolve) => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.top = '-9999px';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (ok) {
+            resolve(true);
+            return;
+          }
+        } catch (e) {
+          // 폴백 진행
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard
+            .writeText(text)
+            .then(() => resolve(true))
+            .catch(() => resolve(false));
+        } else {
+          resolve(false);
+        }
+      });
+    }
+
+    // ==================== 클라우드 실시간 자동 연동 ====================
+    function sanitizeRoomCode(raw) {
+      const cleaned = String(raw || '')
+        .trim()
+        .replace(/[\/\\#?&%]+/g, '-')
+        .replace(/\s+/g, '-')
+        .replace(/^\.+$/, '');
+      return cleaned.slice(0, 32) || 'our-class';
+    }
+
+    function readRoomCodeFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        const fromSearch = params.get('class') || params.get('c');
+        if (fromSearch) return sanitizeRoomCode(fromSearch);
+
+        const hash = (window.location.hash || '').replace(/^#/, '');
+        if (hash) {
+          const hashParams = new URLSearchParams(hash);
+          const fromHash = hashParams.get('class') || hashParams.get('c');
+          if (fromHash) return sanitizeRoomCode(fromHash);
+        }
+      } catch (e) {
+        // URL 파싱 실패 시 무시
+      }
+      return null;
+    }
+
+    function buildPinnedClassUrl(code) {
+      const base = window.location.href.split('#')[0].split('?')[0];
+      return `${base}?class=${encodeURIComponent(code)}`;
+    }
+
+    function updateUrlRoomCode(code) {
+      try {
+        if (window.history && window.history.replaceState) {
+          const url = new URL(window.location.href);
+          url.searchParams.set('class', code);
+          url.hash = '';
+          window.history.replaceState(null, document.title, url.toString());
+        }
+      } catch (e) {
+        // sandbox/iframe 환경에서는 주소 변경 생략
+      }
+    }
+
+    function updateSyncStatusUI(status, text) {
+      const badges = [
+        document.getElementById('sync-status-badge'),
+        document.getElementById('secret-sync-status'),
+      ];
+      badges.forEach((el) => {
+        if (!el) return;
+        el.textContent = text;
+        if (status === 'connected') {
+          el.className = 'px-3 py-1 rounded-xl text-xs bg-emerald-100 text-emerald-800';
+        } else if (status === 'saving') {
+          el.className = 'px-3 py-1 rounded-xl text-xs bg-amber-100 text-amber-800';
+        } else if (status === 'error') {
+          el.className = 'px-3 py-1 rounded-xl text-xs bg-rose-100 text-rose-800';
+        } else {
+          el.className = 'px-3 py-1 rounded-xl text-xs bg-stone-100 text-stone-600';
+        }
+      });
+
+      const settingsInput = document.getElementById('input-sync-room-code');
+      if (settingsInput && document.activeElement !== settingsInput) {
+        settingsInput.value = state.roomCode;
+      }
+      const secretInput = document.getElementById('secret-room-code-input');
+      if (secretInput && document.activeElement !== secretInput) {
+        secretInput.value = state.roomCode;
+      }
+    }
+
+    function getRoomDocRef(code) {
+      return fsApi.doc(db, 'artifacts', appId, 'public', 'data', 'classrooms', sanitizeRoomCode(code));
+    }
+
+    async function writeStateToCloud() {
+      if (!db || !currentUser || !fsApi) return;
+      try {
+        updateSyncStatusUI('saving', '⏳ 저장 중...');
+        const payload = {
+          studentCount: state.studentCount,
+          students: state.students,
+          layoutType: state.layoutType,
+          rows: state.rows,
+          cols: state.cols,
+          activeMaskJson: JSON.stringify(state.activeMask),
+          seatAssignmentsJson: JSON.stringify(state.seatAssignments),
+          lastSavedAt: state.lastSavedAt || null,
+          savedHistoryJson: JSON.stringify(state.savedHistory),
+          viewMode: state.viewMode,
+          animMode: state.animMode,
+          soundEnabled: state.soundEnabled,
+          secretEnabled: state.secretEnabled,
+          secretAutoAdvance: state.secretAutoAdvance,
+          secretSlotsJson: JSON.stringify(state.secretSlots),
+          secretNextSlot: state.secretNextSlot,
+          teacherPin: state.teacherPin,
+          pinEnabled: state.pinEnabled,
+          pinProtectSecret: state.pinProtectSecret,
+          updatedBy: clientId,
+          updatedAt: Date.now(),
+        };
+        await fsApi.setDoc(getRoomDocRef(state.roomCode), payload);
+        updateSyncStatusUI('connected', `🟢 '${state.roomCode}' 실시간 자동 연동 중`);
+      } catch (e) {
+        console.error('클라우드 저장 실패:', e);
+        updateSyncStatusUI('error', '⚠️ 저장 오류 (다시 시도해 주세요)');
+      }
+    }
+
+    function saveState(immediate = false) {
+      if (!db || !currentUser || !fsApi) return;
+      if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+      if (immediate) {
+        writeStateToCloud();
+      } else {
+        saveDebounceTimer = setTimeout(() => {
+          writeStateToCloud();
+        }, 250);
+      }
+    }
+
+    function applyRemoteData(data) {
+      if (!data) return;
+
+      const prevMaskJson = JSON.stringify(state.activeMask);
+      const prevStudentsJson = JSON.stringify(state.students);
+      const prevLayout = `${state.layoutType}-${state.rows}-${state.cols}`;
+      const prevAssignmentsJson = JSON.stringify(state.seatAssignments);
+      const prevLastSavedAt = state.lastSavedAt;
+      const prevViewMode = state.viewMode;
+
+      if (typeof data.studentCount === 'number') {
+        state.studentCount = Math.min(40, Math.max(10, data.studentCount));
+      }
+      if (Array.isArray(data.students) && data.students.length >= 10) {
+        state.students = data.students.slice(0, state.studentCount);
+      }
+      if (data.layoutType) state.layoutType = data.layoutType;
+      if (typeof data.rows === 'number') state.rows = data.rows;
+      if (typeof data.cols === 'number') state.cols = data.cols;
+
+      if (typeof data.activeMaskJson === 'string') {
+        try {
+          const parsedMask = JSON.parse(data.activeMaskJson);
+          if (Array.isArray(parsedMask) && parsedMask.length === state.rows) {
+            state.activeMask = parsedMask;
+          }
+        } catch (e) {
+          // 기존 마스크 유지
+        }
+      }
+
+      if (typeof data.seatAssignmentsJson === 'string') {
+        try {
+          const parsedAssignments = JSON.parse(data.seatAssignmentsJson);
+          if (parsedAssignments && typeof parsedAssignments === 'object' && !Array.isArray(parsedAssignments)) {
+            state.seatAssignments = parsedAssignments;
+          }
+        } catch (e) {
+          // 기존 좌석 배정 유지
+        }
+      }
+
+      if (typeof data.lastSavedAt === 'number' || data.lastSavedAt === null) {
+        state.lastSavedAt = data.lastSavedAt;
+      }
+
+      if (typeof data.savedHistoryJson === 'string') {
+        try {
+          const parsedHistory = JSON.parse(data.savedHistoryJson);
+          if (Array.isArray(parsedHistory)) {
+            state.savedHistory = parsedHistory.slice(0, 8);
+          }
+        } catch (e) {
+          // 기존 기록 유지
+        }
+      }
+
+      if (data.viewMode) state.viewMode = data.viewMode;
+      if (data.animMode) state.animMode = data.animMode;
+      if (typeof data.soundEnabled === 'boolean') state.soundEnabled = data.soundEnabled;
+      if (typeof data.secretEnabled === 'boolean') state.secretEnabled = data.secretEnabled;
+      if (typeof data.secretAutoAdvance === 'boolean') {
+        state.secretAutoAdvance = data.secretAutoAdvance;
+      }
+
+      if (typeof data.secretSlotsJson === 'string') {
+        try {
+          const parsedSlots = JSON.parse(data.secretSlotsJson);
+          if (Array.isArray(parsedSlots) && parsedSlots.length === 3) {
+            state.secretSlots = parsedSlots.map((slot) =>
+              slot && typeof slot === 'object' ? slot : {}
+            );
+          }
+        } catch (e) {
+          // 기존 지정석 유지
+        }
+      }
+
+      if (typeof data.secretNextSlot === 'number') {
+        state.secretNextSlot = Math.min(3, Math.max(0, data.secretNextSlot));
+      }
+
+      if (typeof data.teacherPin === 'string' && data.teacherPin.length >= 4) {
+        state.teacherPin = data.teacherPin;
+      }
+      if (typeof data.pinEnabled === 'boolean') {
+        state.pinEnabled = data.pinEnabled;
+      }
+      if (typeof data.pinProtectSecret === 'boolean') {
+        state.pinProtectSecret = data.pinProtectSecret;
+      }
+
+      // 배치/명단/뽑은 자리/시점이 바뀐 경우 화면 즉시 동기화 (비밀 지정석만 바뀐 경우 화면 깜빡임 없음)
+      const structuralChanged =
+        prevMaskJson !== JSON.stringify(state.activeMask) ||
+        prevStudentsJson !== JSON.stringify(state.students) ||
+        prevLayout !== `${state.layoutType}-${state.rows}-${state.cols}`;
+      const assignmentsChanged =
+        prevAssignmentsJson !== JSON.stringify(state.seatAssignments) ||
+        prevLastSavedAt !== state.lastSavedAt ||
+        prevViewMode !== state.viewMode;
+
+      if (state.isDrawing) {
+        pendingRemoteRender = true;
+        return;
+      }
+
+      if (structuralChanged || assignmentsChanged) {
+        renderAll();
+      } else {
+        updateStealthDotUI();
+      }
+
+      // 열려 있는 모달이 있다면 실시간 동기화 반영
+      if (!document.getElementById('secret-modal').classList.contains('hidden')) {
+        document.getElementById('secret-enabled-toggle').checked = state.secretEnabled;
+        document.getElementById('secret-auto-advance').checked = state.secretAutoAdvance;
+        renderSecretGrid();
+      }
+      if (!document.getElementById('settings-modal').classList.contains('hidden')) {
+        document.getElementById('input-student-count').value = state.studentCount;
+        document.getElementById('textarea-students').value = state.students.join('\n');
+        updateParsedNameCount();
+        document.getElementById('custom-rows-select').value = String(state.rows);
+        document.getElementById('custom-cols-select').value = String(state.cols);
+        renderCustomLayoutEditor();
+        renderSavedHistoryPanel();
+        renderSettingsSecretPanel();
+        document.getElementById('toggle-pin-enabled').checked = state.pinEnabled;
+        document.getElementById('toggle-pin-secret').checked = state.pinProtectSecret;
+      }
+    }
+
+    function subscribeToRoom(code, saveIfEmpty = false) {
+      if (!db || !currentUser || !fsApi) return;
+
+      const cleanCode = sanitizeRoomCode(code);
+      state.roomCode = cleanCode;
+      updateSyncStatusUI('saving', `⏳ '${cleanCode}' 연결 중...`);
+
+      if (unsubscribeRoom) {
+        unsubscribeRoom();
+        unsubscribeRoom = null;
+      }
+
+      let isFirstSnapshot = true;
+      const roomRef = getRoomDocRef(cleanCode);
+
+      unsubscribeRoom = fsApi.onSnapshot(
+        roomRef,
+        (snapshot) => {
+          updateSyncStatusUI('connected', `🟢 '${cleanCode}' 실시간 자동 연동 중`);
+
+          if (!snapshot.exists()) {
+            if (isFirstSnapshot && saveIfEmpty) {
+              writeStateToCloud();
+            }
+            isFirstSnapshot = false;
+            return;
+          }
+
+          const data = snapshot.data();
+          if (data && data.updatedBy !== clientId) {
+            applyRemoteData(data);
+          }
+          isFirstSnapshot = false;
+        },
+        (err) => {
+          console.error('실시간 연동 오류:', err);
+          updateSyncStatusUI('error', '⚠️ 연동 오류 (네트워크 확인)');
+        }
+      );
+    }
+
+    function switchRoomCode(rawInput) {
+      const cleanCode = sanitizeRoomCode(rawInput);
+      state.roomCode = cleanCode;
+      updateUrlRoomCode(cleanCode);
+
+      if (db && currentUser && fsApi) {
+        subscribeToRoom(cleanCode, true);
+        showToast(`'${cleanCode}' 코드로 실시간 연동되었습니다!`, 'success');
+      } else {
+        updateSyncStatusUI('idle', `현재 세션 코드: '${cleanCode}'`);
+        showToast(`'${cleanCode}' 코드가 설정되었습니다.`);
+      }
+    }
+
+    async function initCloudSync() {
+      const urlCode = readRoomCodeFromUrl();
+      if (urlCode) {
+        state.roomCode = urlCode;
+      }
+
+      if (!firebaseConfig) {
+        updateSyncStatusUI('idle', `현재 세션 모드 ('${state.roomCode}')`);
+        return;
+      }
+
+      updateSyncStatusUI('idle', '⏳ 자동 연동 준비 중...');
+
+      try {
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js'),
+        ]);
+
+        fsApi = fsMod;
+        const app = appMod.initializeApp(firebaseConfig);
+        db = fsMod.getFirestore(app);
+        auth = authMod.getAuth(app);
+
+        if (initialAuthToken) {
+          await authMod.signInWithCustomToken(auth, initialAuthToken);
+        } else {
+          await authMod.signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        authMod.onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+        });
+
+        if (currentUser) {
+          subscribeToRoom(state.roomCode, false);
+        }
+      } catch (err) {
+        console.error('클라우드 초기화 실패:', err);
+        updateSyncStatusUI('idle', `현재 세션 모드 ('${state.roomCode}')`);
+      }
+    }
+
+    // ==================== 자리배치 프리셋 생성 ====================
+    function buildPresetLayout(type, count) {
+      state.layoutType = type;
+
+      if (type === 'pairs') {
+        // 짝꿍형 (2열씩 짝을 이루며 4~8열 구성)
+        const cols = count <= 16 ? 4 : count <= 30 ? 6 : 8;
+        const rows = Math.min(8, Math.max(3, Math.ceil(count / cols)));
+        state.rows = rows;
+        state.cols = cols;
+        state.activeMask = createSequentialMask(rows, cols, count);
+      } else if (type === 'exam') {
+        // 시험 대형 (개별 간격이 넓은 5~7열 구성)
+        const cols = count <= 15 ? 5 : count <= 30 ? 6 : 7;
+        const rows = Math.min(8, Math.max(3, Math.ceil(count / cols)));
+        state.rows = rows;
+        state.cols = cols;
+        state.activeMask = createSequentialMask(rows, cols, count);
+      } else if (type === 'groups4') {
+        // 4인 모둠형 (2x2 블록)
+        const cols = count <= 16 ? 4 : 6;
+        let rows = Math.ceil(count / cols);
+        if (rows % 2 !== 0) rows += 1;
+        rows = Math.min(8, Math.max(4, rows));
+        state.rows = rows;
+        state.cols = cols;
+
+        const mask = Array.from({ length: rows }, () => Array(cols).fill(false));
+        let placed = 0;
+        for (let br = 0; br < rows; br += 2) {
+          for (let bc = 0; bc < cols; bc += 2) {
+            const groupCoords = [
+              [br, bc],
+              [br, bc + 1],
+              [br + 1, bc],
+              [br + 1, bc + 1],
+            ];
+            for (const [r, c] of groupCoords) {
+              if (r < rows && c < cols && placed < count) {
+                mask[r][c] = true;
+                placed++;
+              }
+            }
+          }
+        }
+        state.activeMask = mask;
+      } else if (type === 'ushape') {
+        // ㄷ자형 (양쪽 세로줄 + 뒷줄 우선 배치, 인원이 많으면 안쪽 U자 추가)
+        const cols = count <= 18 ? 6 : count <= 28 ? 7 : 8;
+        const rows = count <= 14 ? 4 : count <= 22 ? 5 : count <= 32 ? 6 : 7;
+        state.rows = rows;
+        state.cols = cols;
+
+        const mask = Array.from({ length: rows }, () => Array(cols).fill(false));
+        const ordered = [];
+
+        // 바깥쪽 U자 테두리 (좌측 -> 하단 -> 우측)
+        for (let r = 0; r < rows; r++) ordered.push([r, 0]);
+        for (let c = 1; c < cols - 1; c++) ordered.push([rows - 1, c]);
+        for (let r = rows - 1; r >= 0; r--) ordered.push([r, cols - 1]);
+
+        // 인원이 바깥 U자를 초과하면 안쪽 U자 추가
+        if (cols >= 5 && rows >= 4) {
+          for (let r = 0; r < rows - 1; r++) ordered.push([r, 1]);
+          for (let c = 2; c < cols - 2; c++) ordered.push([rows - 2, c]);
+          for (let r = rows - 2; r >= 0; r--) ordered.push([r, cols - 2]);
+        }
+
+        // 그래도 남으면 나머지 칸 순서대로 채움
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            ordered.push([r, c]);
+          }
+        }
+
+        let placed = 0;
+        for (const [r, c] of ordered) {
+          if (placed >= count) break;
+          if (!mask[r][c]) {
+            mask[r][c] = true;
+            placed++;
+          }
+        }
+        state.activeMask = mask;
+      } else if (type === 'custom') {
+        if (!state.activeMask || state.activeMask.length !== state.rows) {
+          state.activeMask = createSequentialMask(state.rows, state.cols, count);
+        }
+      }
+    }
+
+    function createSequentialMask(rows, cols, count) {
+      const mask = Array.from({ length: rows }, () => Array(cols).fill(false));
+      let placed = 0;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (placed < count) {
+            mask[r][c] = true;
+            placed++;
+          }
+        }
+      }
+      return mask;
+    }
+
+    function getActiveCoords() {
+      const coords = [];
+      for (let r = 0; r < state.rows; r++) {
+        for (let c = 0; c < state.cols; c++) {
+          if (state.activeMask[r] && state.activeMask[r][c]) {
+            coords.push({ r, c, key: `${r}-${c}` });
+          }
+        }
+      }
+      return coords;
+    }
+
+    // ==================== 유효 비밀 지정석 계산 ====================
+    function getValidSecretMap(slotIdx = state.secretEditSlot) {
+      const targetSlot = state.secretSlots[slotIdx] || {};
+      const activeKeys = new Set(getActiveCoords().map((c) => c.key));
+      const studentSet = new Set(state.students);
+      const usedStudents = new Set();
+      const valid = {};
+
+      for (const [key, name] of Object.entries(targetSlot)) {
+        if (activeKeys.has(key) && studentSet.has(name) && !usedStudents.has(name)) {
+          valid[key] = name;
+          usedStudents.add(name);
+        }
+      }
+      return valid;
+    }
+
+    // 다음 뽑기에 실제로 적용될 비밀 지정석 차수(0, 1, 2) 계산 (없으면 -1)
+    function getEffectiveSecretSlotIndex() {
+      if (!state.secretEnabled) return -1;
+      if (state.secretAutoAdvance) {
+        if (state.secretNextSlot >= 3) return -1;
+        for (let i = state.secretNextSlot; i < 3; i++) {
+          if (Object.keys(getValidSecretMap(i)).length > 0) {
+            return i;
+          }
+        }
+        return -1;
+      } else {
+        const preferred = state.secretNextSlot < 3 ? state.secretNextSlot : state.secretEditSlot;
+        if (Object.keys(getValidSecretMap(preferred)).length > 0) return preferred;
+        for (let i = 0; i < 3; i++) {
+          if (Object.keys(getValidSecretMap(i)).length > 0) return i;
+        }
+        return -1;
+      }
+    }
+
+    function renderSeatGrid() {
+      const grid = document.getElementById('seat-grid');
+      grid.innerHTML = '';
+
+      const isTeacher = state.viewMode === 'teacher';
+      const rowOrder = [];
+      for (let r = 0; r < state.rows; r++) rowOrder.push(r);
+      if (isTeacher) rowOrder.reverse();
+
+      const colOrder = [];
+      for (let c = 0; c < state.cols; c++) colOrder.push(c);
+      if (isTeacher) colOrder.reverse();
+
+      const heightClass =
+        state.cols >= 7
+          ? 'h-16 sm:h-20'
+          : state.cols >= 6
+          ? 'h-[4.5rem] sm:h-24'
+          : 'h-20 sm:h-24';
+
+      const nameSizeClass =
+        state.cols >= 7
+          ? 'text-sm sm:text-lg'
+          : state.cols >= 6
+          ? 'text-base sm:text-xl'
+          : 'text-lg sm:text-2xl';
+
+      rowOrder.forEach((r, visualRowIdx) => {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'w-full flex items-center justify-center gap-1.5 sm:gap-2.5';
+
+        // 4인 모둠형일 때 2행마다 복도 간격 추가
+        if (state.layoutType === 'groups4' && visualRowIdx > 0 && visualRowIdx % 2 === 0) {
+          rowDiv.classList.add('mt-3', 'sm:mt-5');
+        }
+
+        colOrder.forEach((c, visualColIdx) => {
+          // 짝꿍형/4인 모둠형일 때 2열마다 통로 간격 추가
+          if (
+            (state.layoutType === 'pairs' || state.layoutType === 'groups4') &&
+            visualColIdx > 0 &&
+            visualColIdx % 2 === 0
+          ) {
+            const aisle = document.createElement('div');
+            aisle.className = 'w-2 sm:w-5 md:w-7 shrink-0';
+            rowDiv.appendChild(aisle);
+          } else if (state.layoutType === 'exam' && visualColIdx > 0) {
+            const examGap = document.createElement('div');
+            examGap.className = 'w-1 sm:w-2.5 shrink-0';
+            rowDiv.appendChild(examGap);
+          }
+
+          const active = state.activeMask[r] && state.activeMask[r][c];
+          const slot = document.createElement('div');
+          slot.className = `flex-1 max-w-[148px] min-w-[44px] ${heightClass}`;
+
+          if (!active) {
+            slot.innerHTML = `<div class="w-full h-full rounded-2xl border border-dashed border-stone-200/60 bg-stone-100/25"></div>`;
+            rowDiv.appendChild(slot);
+            return;
+          }
+
+          const key = `${r}-${c}`;
+          const assignedName = state.seatAssignments[key] || '';
+
+          const card = document.createElement('div');
+          card.className = assignedName
+            ? 'seat-card assigned w-full h-full select-none'
+            : 'seat-card w-full h-full select-none';
+          card.dataset.key = key;
+
+          card.innerHTML = `
+            <div class="seat-inner">
+              <div class="seat-face seat-front px-1.5 text-center">
+                <span class="seat-coord text-[10px] text-stone-400 mb-0.5">${r + 1}-${c + 1}</span>
+                <span class="seat-name ${nameSizeClass} text-stone-800 leading-tight break-keep">${
+                  assignedName ? escapeHtml(assignedName) : '<span class="text-stone-300 text-sm sm:text-base">빈 자리</span>'
+                }</span>
+              </div>
+              <div class="seat-face seat-back px-1 text-center">
+                <span class="text-xl sm:text-2xl">❔</span>
+                <span class="text-[10px] text-amber-200/80 mt-0.5">두근두근</span>
+              </div>
+            </div>
+          `;
+
+          slot.appendChild(card);
+          rowDiv.appendChild(slot);
+        });
+
+        grid.appendChild(rowDiv);
+      });
+
+      // 활성 좌석 수 부족 경고 표시
+      const warningEl = document.getElementById('seat-count-warning');
+      const activeCount = getActiveCoords().length;
+      if (activeCount < state.studentCount) {
+        warningEl.textContent = `⚠️ 현재 활성 좌석(${activeCount}개)이 학생 수(${state.studentCount}명)보다 적습니다. 교사 설정에서 좌석을 늘려 주세요.`;
+        warningEl.classList.remove('hidden');
+      } else {
+        warningEl.classList.add('hidden');
+      }
+    }
+
+    function renderAll() {
+      // 헤더 정보 업데이트
+      document.getElementById('header-student-count').textContent = state.studentCount;
+      document.getElementById('header-layout-name').textContent =
+        LAYOUT_LABELS[state.layoutType] || '자유 배치';
+
+      // 배치 빠른 전환 버튼 활성 상태
+      document.querySelectorAll('.layout-quick-btn').forEach((btn) => {
+        const isActive = btn.dataset.layout === state.layoutType;
+        if (isActive) {
+          btn.className =
+            'layout-quick-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm border transition cursor-pointer bg-chalk text-white border-chalk shadow-sm';
+        } else {
+          btn.className =
+            'layout-quick-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm border transition cursor-pointer bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200';
+        }
+      });
+
+      // 시점 전환 (학생 시점 vs 교사 시점)
+      const isTeacher = state.viewMode === 'teacher';
+      const chalkWrapper = document.getElementById('chalkboard-wrapper');
+      const gridWrapper = document.getElementById('seat-grid-wrapper');
+      document.getElementById('view-mode-label').textContent = isTeacher ? '교사 시점' : '학생 시점';
+      document.getElementById('view-badge').textContent = isTeacher
+        ? '▼ 교사 시점 (칠판이 아래쪽에 있습니다)'
+        : '▲ 학생 시점 (칠판이 위쪽에 있습니다)';
+
+      if (isTeacher) {
+        chalkWrapper.classList.remove('order-1');
+        chalkWrapper.classList.add('order-2');
+        gridWrapper.classList.remove('order-2');
+        gridWrapper.classList.add('order-1');
+      } else {
+        chalkWrapper.classList.remove('order-2');
+        chalkWrapper.classList.add('order-1');
+        gridWrapper.classList.remove('order-1');
+        gridWrapper.classList.add('order-2');
+      }
+
+      // 오늘 날짜 표시
+      const today = new Date();
+      document.getElementById('chalkboard-date').textContent = `${today.getFullYear()}.${String(
+        today.getMonth() + 1
+      ).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
+
+      // 효과음 및 연출 선택 UI
+      document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔊' : '🔇';
+      document.getElementById('sound-label').textContent = state.soundEnabled ? '효과음 켜짐' : '음소거';
+      document.getElementById('anim-mode-select').value = state.animMode;
+
+      updateSavedStatusUI();
+      updateStealthDotUI();
+      renderSeatGrid();
+    }
+
+    function updateSavedStatusUI() {
+      const statusEl = document.getElementById('saved-seat-status');
+      if (!statusEl) return;
+      const assignedCount = Object.keys(state.seatAssignments || {}).length;
+      if (assignedCount > 0 && state.lastSavedAt) {
+        statusEl.innerHTML = `<span class="text-emerald-700">💾 저장 완료 (${formatDateTime(state.lastSavedAt)})</span> · ${assignedCount}명 배치됨 (연동된 교무실 PC에서도 그대로 보입니다)`;
+      } else if (assignedCount > 0) {
+        statusEl.innerHTML = `<span class="text-amber-700">현재 ${assignedCount}명 배치됨</span> · '현재 자리 저장'을 눌러 기록에 남길 수 있습니다.`;
+      } else {
+        statusEl.textContent = '아직 저장된 자리가 없습니다. 자리를 뽑으면 자동으로 저장되어 다른 기기에서도 그대로 볼 수 있습니다.';
+      }
+    }
+
+    function saveCurrentSeatsExplicitly() {
+      if (state.isDrawing) return;
+      const assignedCount = Object.keys(state.seatAssignments || {}).length;
+      if (assignedCount === 0) {
+        showToast("먼저 '자리 뽑기 시작!'으로 자리를 뽑아 주세요.", 'error');
+        return;
+      }
+
+      const now = Date.now();
+      state.lastSavedAt = now;
+
+      const snapshot = {
+        id: `snap-${now}`,
+        savedAt: now,
+        layoutType: state.layoutType,
+        rows: state.rows,
+        cols: state.cols,
+        activeMask: state.activeMask.map((row) => [...row]),
+        seatAssignments: { ...state.seatAssignments },
+        studentCount: state.studentCount,
+        assignedCount,
+      };
+
+      // 직전 저장본과 좌석 배치가 완전히 동일하면 시각만 갱신, 다르면 맨 앞에 추가 (최대 8개 유지)
+      const latest = state.savedHistory[0];
+      if (
+        latest &&
+        latest.layoutType === snapshot.layoutType &&
+        JSON.stringify(latest.seatAssignments) === JSON.stringify(snapshot.seatAssignments)
+      ) {
+        state.savedHistory[0] = snapshot;
+      } else {
+        state.savedHistory = [snapshot, ...state.savedHistory].slice(0, 8);
+      }
+
+      saveState(true);
+      updateSavedStatusUI();
+      renderSavedHistoryPanel();
+      showToast('현재 자리배치가 저장되었습니다! 교무실 PC에서도 그대로 볼 수 있습니다.', 'success');
+    }
+
+    function restoreSavedSnapshot(snapshotId) {
+      const snap = state.savedHistory.find((item) => item.id === snapshotId);
+      if (!snap) return;
+
+      state.layoutType = snap.layoutType || 'pairs';
+      state.rows = snap.rows;
+      state.cols = snap.cols;
+      state.activeMask = snap.activeMask.map((row) => [...row]);
+      state.seatAssignments = { ...snap.seatAssignments };
+      state.lastSavedAt = snap.savedAt;
+
+      saveState(true);
+      renderCustomLayoutEditor();
+      renderAll();
+      closeSettingsModal();
+      showToast(`${formatDateTime(snap.savedAt)} 저장본을 화면에 불러왔습니다!`, 'success');
+    }
+
+    function deleteSavedSnapshot(snapshotId) {
+      state.savedHistory = state.savedHistory.filter((item) => item.id !== snapshotId);
+      saveState(true);
+      renderSavedHistoryPanel();
+      showToast('선택한 저장 기록을 삭제했습니다.');
+    }
+
+    function renderSavedHistoryPanel() {
+      const listEl = document.getElementById('saved-history-list');
+      if (!listEl) return;
+      listEl.innerHTML = '';
+
+      if (!state.savedHistory || state.savedHistory.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-6 rounded-2xl bg-stone-50 border border-dashed border-stone-300 text-center text-xs sm:text-sm text-stone-500">
+            아직 기록된 자리배치가 없습니다.<br />
+            자리를 뽑은 뒤 메인 화면의 <strong>💾 현재 자리 저장</strong> 버튼을 눌러 보관해 보세요.
+          </div>
+        `;
+        return;
+      }
+
+      state.savedHistory.forEach((snap, idx) => {
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-2xl border border-stone-200 bg-cream/60 flex flex-wrap items-center justify-between gap-3';
+        const layoutLabel = LAYOUT_LABELS[snap.layoutType] || '자유 배치';
+        const sampleNames = Object.values(snap.seatAssignments || {})
+          .slice(0, 4)
+          .map(escapeHtml)
+          .join(', ');
+
+        card.innerHTML = `
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[11px]">${idx === 0 ? '최신' : `기록 ${idx + 1}`}</span>
+              <span class="text-sm text-stone-800">${formatDateTime(snap.savedAt)}</span>
+              <span class="text-xs text-stone-500">· ${layoutLabel} (${snap.assignedCount || Object.keys(snap.seatAssignments || {}).length}명)</span>
+            </div>
+            <p class="text-xs text-stone-500">${sampleNames ? `${sampleNames} 등 배치됨` : '배치 정보'}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" class="btn-restore-snap px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs transition cursor-pointer">화면으로 불러오기</button>
+            <button type="button" class="btn-delete-snap px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs transition cursor-pointer">삭제</button>
+          </div>
+        `;
+
+        card.querySelector('.btn-restore-snap').addEventListener('click', () => restoreSavedSnapshot(snap.id));
+        card.querySelector('.btn-delete-snap').addEventListener('click', () => deleteSavedSnapshot(snap.id));
+        listEl.appendChild(card);
+      });
+    }
+
+    function updateStealthDotUI() {
+      const dot = document.getElementById('chalk-tiny-dot');
+      if (!dot) return;
+      const effectiveSlot = getEffectiveSecretSlotIndex();
+      if (effectiveSlot >= 0) {
+        dot.classList.remove('hidden');
+      } else {
+        dot.classList.add('hidden');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // ==================== 자리 뽑기 핵심 알고리즘 & 연출 ====================
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function computeFinalAssignments() {
+      const activeCoords = getActiveCoords();
+      const finalMap = {};
+
+      const usedSlotIdx = getEffectiveSecretSlotIndex();
+      const validSecret = usedSlotIdx >= 0 ? getValidSecretMap(usedSlotIdx) : {};
+      const assignedStudents = new Set(Object.values(validSecret));
+
+      // 1. 비밀 지정된 학생 먼저 배치
+      for (const [key, name] of Object.entries(validSecret)) {
+        finalMap[key] = name;
+      }
+
+      // 2. 나머지 학생들과 빈 좌석을 진짜 랜덤 셔플로 배정
+      const remainingStudents = shuffleArray(
+        state.students.filter((name) => !assignedStudents.has(name))
+      );
+      const remainingSeats = shuffleArray(
+        activeCoords.map((c) => c.key).filter((key) => !finalMap[key])
+      );
+
+      const assignCount = Math.min(remainingStudents.length, remainingSeats.length);
+      for (let i = 0; i < assignCount; i++) {
+        finalMap[remainingSeats[i]] = remainingStudents[i];
+      }
+
+      return { finalMap, usedSlotIdx };
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    async function startSeatDraw() {
+      if (state.isDrawing) return;
+
+      const activeCoords = getActiveCoords();
+      if (activeCoords.length === 0) {
+        showToast('활성화된 좌석이 없습니다. 좌석을 먼저 배치해 주세요.', 'error');
+        return;
+      }
+
+      state.isDrawing = true;
+      const drawBtn = document.getElementById('btn-draw-seats');
+      drawBtn.disabled = true;
+      drawBtn.classList.add('opacity-60', 'cursor-not-allowed');
+
+      // 최종 결과 계산 (지정석 + 랜덤)
+      const { finalMap, usedSlotIdx } = computeFinalAssignments();
+
+      // 모든 카드 상태 초기화
+      const cardEls = Array.from(document.querySelectorAll('.seat-card'));
+      cardEls.forEach((c) => {
+        c.classList.remove('confirmed', 'assigned', 'shuffling', 'flipped');
+      });
+
+      const randomName = () => state.students[Math.floor(Math.random() * state.students.length)];
+
+      try {
+        if (state.animMode === 'sequential') {
+          // 1) 순차 확정 (슬롯머신 연출)
+          const pendingCards = shuffleArray(cardEls);
+          let running = true;
+
+          const shuffleTimer = setInterval(() => {
+            if (!running) return;
+            pendingCards.forEach((card) => {
+              if (!card.classList.contains('confirmed')) {
+                card.classList.add('shuffling');
+                const nameEl = card.querySelector('.seat-name');
+                if (nameEl) nameEl.textContent = randomName();
+              }
+            });
+            playSound('tick');
+          }, 75);
+
+          await sleep(850);
+
+          const stepDelay = Math.max(65, Math.min(180, Math.floor(2400 / pendingCards.length)));
+          for (const card of pendingCards) {
+            const key = card.dataset.key;
+            const finalName = finalMap[key];
+            card.classList.remove('shuffling');
+            card.classList.add('confirmed');
+            const nameEl = card.querySelector('.seat-name');
+            if (nameEl) {
+              nameEl.innerHTML = finalName
+                ? escapeHtml(finalName)
+                : '<span class="text-stone-300 text-sm">빈 자리</span>';
+            }
+            playSound('lock');
+            await sleep(stepDelay);
+          }
+
+          running = false;
+          clearInterval(shuffleTimer);
+        } else if (state.animMode === 'countdown') {
+          // 2) 카운트다운 동시 공개
+          const overlay = document.getElementById('countdown-overlay');
+          const numEl = document.getElementById('countdown-number');
+          overlay.classList.remove('hidden');
+
+          const shuffleTimer = setInterval(() => {
+            cardEls.forEach((card) => {
+              card.classList.add('shuffling');
+              const nameEl = card.querySelector('.seat-name');
+              if (nameEl) nameEl.textContent = randomName();
+            });
+          }, 75);
+
+          for (const n of ['3', '2', '1']) {
+            numEl.textContent = n;
+            numEl.classList.remove('count-pop');
+            void numEl.offsetWidth;
+            numEl.classList.add('count-pop');
+            playSound('count');
+            await sleep(750);
+          }
+
+          clearInterval(shuffleTimer);
+          overlay.classList.add('hidden');
+
+          cardEls.forEach((card) => {
+            const key = card.dataset.key;
+            const finalName = finalMap[key];
+            card.classList.remove('shuffling');
+            card.classList.add('confirmed');
+            const nameEl = card.querySelector('.seat-name');
+            if (nameEl) {
+              nameEl.innerHTML = finalName
+                ? escapeHtml(finalName)
+                : '<span class="text-stone-300 text-sm">빈 자리</span>';
+            }
+          });
+        } else if (state.animMode === 'flip') {
+          // 3) 카드 뒤집기 연출
+          cardEls.forEach((card) => card.classList.add('flipped'));
+          playSound('tick');
+          await sleep(550);
+
+          cardEls.forEach((card) => {
+            const key = card.dataset.key;
+            const finalName = finalMap[key];
+            const nameEl = card.querySelector('.seat-name');
+            if (nameEl) {
+              nameEl.innerHTML = finalName
+                ? escapeHtml(finalName)
+                : '<span class="text-stone-300 text-sm">빈 자리</span>';
+            }
+          });
+
+          const flipOrder = shuffleArray(cardEls);
+          const stepDelay = Math.max(60, Math.min(150, Math.floor(2200 / flipOrder.length)));
+
+          for (const card of flipOrder) {
+            card.classList.remove('flipped');
+            card.classList.add('confirmed');
+            playSound('lock');
+            await sleep(stepDelay);
+          }
+        }
+
+        // 완료 처리 (뽑힌 자리 자동 저장 및 교무실 PC 실시간 연동)
+        state.seatAssignments = finalMap;
+        state.lastSavedAt = Date.now();
+        playSound('fanfare');
+        launchConfetti();
+
+        // 재뽑기 시 다음 지정안(1차 -> 2차 -> 3차 -> 랜덤) 자동 전환 처리
+        if (usedSlotIdx >= 0 && state.secretAutoAdvance) {
+          let next = usedSlotIdx + 1;
+          while (next < 3 && Object.keys(getValidSecretMap(next)).length === 0) {
+            next++;
+          }
+          state.secretNextSlot = next;
+        }
+
+        saveState(true);
+        updateSavedStatusUI();
+        updateStealthDotUI();
+      } finally {
+        state.isDrawing = false;
+        drawBtn.disabled = false;
+        drawBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+        if (pendingRemoteRender) {
+          pendingRemoteRender = false;
+          renderAll();
+        }
+      }
+    }
+
+    // ==================== 폭죽 파티클 애니메이션 ====================
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#10B981', '#F59E0B', '#EF4444', '#3B82F6', '#EC4899', '#8B5CF6'];
+      const particles = [];
+      for (let i = 0; i < 95; i++) {
+        particles.push({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * 140,
+          w: 7 + Math.random() * 6,
+          h: 4 + Math.random() * 5,
+          vx: (Math.random() - 0.5) * 4.2,
+          vy: 2.5 + Math.random() * 4.5,
+          rot: Math.random() * 360,
+          vrot: (Math.random() - 0.5) * 10,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+        });
+      }
+
+      let frame = 0;
+      function animateConfetti() {
+        frame++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+
+        particles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.08;
+          p.rot += p.vrot;
+          if (frame > 95) p.alpha -= 0.02;
+
+          if (p.alpha > 0 && p.y < canvas.height + 30) {
+            alive = true;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.alpha);
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rot * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
+          }
+        });
+
+        if (alive) {
+          requestAnimationFrame(animateConfetti);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      requestAnimationFrame(animateConfetti);
+    }
+
+    // ==================== PNG 이미지 저장 (안동엄마까투리체 적용) ====================
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    async function exportSeatingToPng() {
+      try {
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+
+        const scale = 2;
+        const padding = 48;
+        const cellW = 148;
+        const cellH = 82;
+        const gapX = 14;
+        const gapY = 16;
+        const aisleExtra = state.layoutType === 'pairs' || state.layoutType === 'groups4' ? 26 : 0;
+        const groupRowExtra = state.layoutType === 'groups4' ? 22 : 0;
+
+        const numAisles = Math.floor((state.cols - 1) / 2);
+        const numGroupGaps = Math.floor((state.rows - 1) / 2);
+
+        const gridW = state.cols * cellW + (state.cols - 1) * gapX + numAisles * aisleExtra;
+        const gridH = state.rows * cellH + (state.rows - 1) * gapY + numGroupGaps * groupRowExtra;
+
+        const canvasW = Math.max(820, gridW + padding * 2);
+        const headerH = 82;
+        const chalkH = 64;
+        const gapBetween = 34;
+        const canvasH = padding * 2 + headerH + chalkH + gapBetween + gridH + 24;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = canvasW * scale;
+        canvas.height = canvasH * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+
+        // 배경
+        ctx.fillStyle = '#FAF6EE';
+        ctx.fillRect(0, 0, canvasW, canvasH);
+
+        // 헤더 텍스트
+        const today = new Date();
+        const dateStr = `${today.getFullYear()}년 ${today.getMonth() + 1}월 ${today.getDate()}일`;
+        const viewStr = state.viewMode === 'teacher' ? '교사 시점' : '학생 시점';
+
+        ctx.fillStyle = '#2C2A29';
+        ctx.font = '30px Katuri, "Malgun Gothic", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('우리 반 자리배치표', canvasW / 2, padding + 28);
+
+        ctx.fillStyle = '#6B6661';
+        ctx.font = '15px Katuri, "Malgun Gothic", sans-serif';
+        ctx.fillText(
+          `${dateStr}  ·  ${LAYOUT_LABELS[state.layoutType] || '자유 배치'}  ·  ${viewStr} (${state.studentCount}명)`,
+          canvasW / 2,
+          padding + 58
+        );
+
+        const isTeacher = state.viewMode === 'teacher';
+        const chalkY = isTeacher ? padding + headerH + gridH + gapBetween : padding + headerH;
+        const gridStartY = isTeacher ? padding + headerH : padding + headerH + chalkH + gapBetween;
+
+        // 칠판 그리기
+        const chalkW = Math.min(540, canvasW - padding * 2);
+        const chalkX = (canvasW - chalkW) / 2;
+        drawRoundedRect(ctx, chalkX, chalkY, chalkW, chalkH, 16);
+        ctx.fillStyle = '#1F4E3D';
+        ctx.fill();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#B68352';
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '24px Katuri, "Malgun Gothic", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('칠   판', canvasW / 2, chalkY + chalkH / 2 + 1);
+
+        // 좌석 그리기
+        const rowOrder = [];
+        for (let r = 0; r < state.rows; r++) rowOrder.push(r);
+        if (isTeacher) rowOrder.reverse();
+
+        const colOrder = [];
+        for (let c = 0; c < state.cols; c++) colOrder.push(c);
+        if (isTeacher) colOrder.reverse();
+
+        const gridStartX = (canvasW - gridW) / 2;
+
+        rowOrder.forEach((r, vr) => {
+          const extraY = state.layoutType === 'groups4' ? Math.floor(vr / 2) * groupRowExtra : 0;
+          const y = gridStartY + vr * (cellH + gapY) + extraY;
+
+          colOrder.forEach((c, vc) => {
+            const extraX =
+              state.layoutType === 'pairs' || state.layoutType === 'groups4'
+                ? Math.floor(vc / 2) * aisleExtra
+                : 0;
+            const x = gridStartX + vc * (cellW + gapX) + extraX;
+
+            const active = state.activeMask[r] && state.activeMask[r][c];
+            if (!active) return;
+
+            const key = `${r}-${c}`;
+            const name = state.seatAssignments[key] || '';
+
+            // 책상 카드
+            drawRoundedRect(ctx, x, y, cellW, cellH, 14);
+            ctx.fillStyle = name ? '#FFFFFF' : '#F8F2E8';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = name ? '#2E7D5B' : '#DFC3A3';
+            ctx.stroke();
+
+            // 좌표
+            ctx.fillStyle = '#9C968F';
+            ctx.font = '11px Katuri, "Malgun Gothic", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`${r + 1}-${c + 1}`, x + cellW / 2, y + 18);
+
+            // 학생 이름
+            ctx.fillStyle = name ? '#2C2A29' : '#C7C1B8';
+            ctx.font = name ? '22px Katuri, "Malgun Gothic", sans-serif' : '15px Katuri, "Malgun Gothic", sans-serif';
+            ctx.fillText(name || '빈 자리', x + cellW / 2, y + 50);
+          });
+        });
+
+        const link = document.createElement('a');
+        link.download = `우리반_자리배치표_${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('자리배치표 PNG 이미지가 저장되었습니다!', 'success');
+      } catch (err) {
+        console.error('PNG 저장 오류:', err);
+        showToast('이미지 저장 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    // ==================== 교사 비밀번호 확인 및 변경 로직 ====================
+    let pinPendingAction = null;
+
+    function requestPinAccess(onSuccess, titleText = '교사 비밀번호 확인') {
+      if (!state.pinEnabled) {
+        onSuccess();
+        return;
+      }
+      openPinModal(onSuccess, titleText);
+    }
+
+    function openPinModal(onSuccess, titleText = '교사 비밀번호 확인') {
+      pinPendingAction = onSuccess;
+      document.getElementById('pin-modal-title').textContent = titleText;
+      const input = document.getElementById('input-pin-verify');
+      const errEl = document.getElementById('pin-verify-error');
+      input.value = '';
+      errEl.classList.add('hidden');
+
+      const modal = document.getElementById('pin-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closePinModal() {
+      pinPendingAction = null;
+      const modal = document.getElementById('pin-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function verifyPinInput(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById('input-pin-verify');
+      const errEl = document.getElementById('pin-verify-error');
+      const box = document.getElementById('pin-modal-box');
+      const entered = input.value;
+
+      if (entered === state.teacherPin) {
+        const action = pinPendingAction;
+        closePinModal();
+        if (typeof action === 'function') action();
+      } else {
+        errEl.classList.remove('hidden');
+        box.classList.remove('pin-shake');
+        void box.offsetWidth;
+        box.classList.add('pin-shake');
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    function handleChangeTeacherPin() {
+      const currentInput = document.getElementById('input-pin-current');
+      const newInput = document.getElementById('input-pin-new');
+      const confirmInput = document.getElementById('input-pin-confirm');
+      const msgEl = document.getElementById('pin-change-msg');
+
+      const curVal = currentInput.value;
+      const newVal = newInput.value.trim();
+      const confVal = confirmInput.value.trim();
+
+      if (curVal !== state.teacherPin) {
+        msgEl.textContent = '⚠️ 현재 비밀번호가 일치하지 않습니다.';
+        msgEl.className = 'text-xs text-rose-600';
+        currentInput.focus();
+        return;
+      }
+
+      if (newVal.length < 4 || newVal.length > 16) {
+        msgEl.textContent = '⚠️ 새 비밀번호는 4~16자로 입력해 주세요.';
+        msgEl.className = 'text-xs text-rose-600';
+        newInput.focus();
+        return;
+      }
+
+      if (newVal !== confVal) {
+        msgEl.textContent = '⚠️ 새 비밀번호 확인이 일치하지 않습니다.';
+        msgEl.className = 'text-xs text-rose-600';
+        confirmInput.focus();
+        return;
+      }
+
+      state.teacherPin = newVal;
+      saveState(true);
+
+      currentInput.value = '';
+      newInput.value = '';
+      confirmInput.value = '';
+      msgEl.textContent = '✅ 비밀번호가 성공적으로 변경되었습니다.';
+      msgEl.className = 'text-xs text-emerald-700';
+      showToast('교사 비밀번호가 변경되었습니다!', 'success');
+    }
+
+    // ==================== 교사 설정 모달 로직 ====================
+    function openSettingsModal(defaultTab = 'students') {
+      document.getElementById('input-student-count').value = state.studentCount;
+      document.getElementById('textarea-students').value = state.students.join('\n');
+      updateParsedNameCount();
+
+      document.getElementById('custom-rows-select').value = String(state.rows);
+      document.getElementById('custom-cols-select').value = String(state.cols);
+      renderCustomLayoutEditor();
+      renderSavedHistoryPanel();
+      renderSettingsSecretPanel();
+
+      document.getElementById('input-sync-room-code').value = state.roomCode;
+
+      // 비밀번호 탭 초기화
+      document.getElementById('toggle-pin-enabled').checked = state.pinEnabled;
+      document.getElementById('toggle-pin-secret').checked = state.pinProtectSecret;
+      document.getElementById('input-pin-current').value = '';
+      document.getElementById('input-pin-new').value = '';
+      document.getElementById('input-pin-confirm').value = '';
+      const pinMsg = document.getElementById('pin-change-msg');
+      pinMsg.textContent = '변경된 비밀번호는 연동된 교실 PC에도 자동 반영됩니다.';
+      pinMsg.className = 'text-xs text-stone-500';
+
+      switchSettingsTab(defaultTab);
+      const modal = document.getElementById('settings-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function switchSettingsTab(tabName) {
+      document.querySelectorAll('.settings-tab').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        if (active) {
+          btn.className =
+            'settings-tab px-4 py-2.5 rounded-t-xl text-sm border-b-2 transition cursor-pointer whitespace-nowrap border-emerald-600 text-emerald-800 bg-white';
+        } else {
+          btn.className =
+            'settings-tab px-4 py-2.5 rounded-t-xl text-sm border-b-2 transition cursor-pointer whitespace-nowrap border-transparent text-stone-500 hover:text-stone-800';
+        }
+      });
+
+      document.querySelectorAll('.settings-panel').forEach((panel) => {
+        panel.classList.add('hidden');
+      });
+      const targetPanel = document.getElementById(`tab-panel-${tabName}`);
+      if (targetPanel) {
+        targetPanel.classList.remove('hidden');
+      }
+      if (tabName === 'history') {
+        renderSavedHistoryPanel();
+      } else if (tabName === 'secret') {
+        renderSettingsSecretPanel();
+      } else if (tabName === 'layout') {
+        renderCustomLayoutEditor();
+      }
+    }
+
+    function parseStudentTextarea() {
+      const raw = document.getElementById('textarea-students').value;
+      return raw
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+    }
+
+    function updateParsedNameCount() {
+      const names = parseStudentTextarea();
+      document.getElementById('parsed-name-count').textContent = names.length;
+    }
+
+    function applyStudentSettings() {
+      let count = parseInt(document.getElementById('input-student-count').value, 10);
+      if (isNaN(count)) count = 24;
+      count = Math.min(40, Math.max(10, count));
+      document.getElementById('input-student-count').value = count;
+
+      const parsed = parseStudentTextarea();
+      const finalList = [];
+      const used = new Set();
+
+      for (let i = 0; i < count; i++) {
+        let baseName = parsed[i] || `${i + 1}번`;
+        let uniqueName = baseName;
+        let suffix = 2;
+        while (used.has(uniqueName)) {
+          uniqueName = `${baseName}(${suffix++})`;
+        }
+        used.add(uniqueName);
+        finalList.push(uniqueName);
+      }
+
+      state.studentCount = count;
+      state.students = finalList;
+      document.getElementById('textarea-students').value = finalList.join('\n');
+      updateParsedNameCount();
+
+      if (state.layoutType !== 'custom') {
+        buildPresetLayout(state.layoutType, state.studentCount);
+      }
+      state.seatAssignments = {};
+      saveState(true);
+      renderCustomLayoutEditor();
+      renderSettingsSecretPanel();
+      renderAll();
+      showToast(`학생 명단(${count}명)이 저장되었습니다!`, 'success');
+    }
+
+    function resizeCustomGrid(newRows, newCols) {
+      const nextMask = Array.from({ length: newRows }, (_, r) =>
+        Array.from({ length: newCols }, (_, c) =>
+          state.activeMask[r] && typeof state.activeMask[r][c] === 'boolean'
+            ? state.activeMask[r][c]
+            : false
+        )
+      );
+      state.layoutType = 'custom';
+      state.rows = newRows;
+      state.cols = newCols;
+      state.activeMask = nextMask;
+      state.seatAssignments = {};
+      saveState();
+      renderCustomLayoutEditor();
+      renderAll();
+    }
+
+    function renderCustomLayoutEditor() {
+      const grid = document.getElementById('custom-layout-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      const activeCount = getActiveCoords().length;
+      const countEl = document.getElementById('custom-active-count');
+      if (countEl) {
+        countEl.textContent = `활성 좌석: ${activeCount} / 학생 ${state.studentCount}명`;
+        countEl.className =
+          activeCount < state.studentCount
+            ? 'text-xs px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700'
+            : 'text-xs px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800';
+      }
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flex flex-col gap-1.5 w-full';
+
+      for (let r = 0; r < state.rows; r++) {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'flex items-center justify-center gap-1.5 w-full';
+
+        for (let c = 0; c < state.cols; c++) {
+          const isActive = Boolean(state.activeMask[r] && state.activeMask[r][c]);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `flex-1 h-11 rounded-xl border-2 text-xs transition cursor-pointer ${
+            isActive
+              ? 'bg-emerald-50 border-emerald-500 text-emerald-900 hover:bg-emerald-100'
+              : 'bg-stone-100 border-stone-200 text-stone-400 hover:bg-stone-200'
+          }`;
+          btn.textContent = isActive ? `${r + 1}-${c + 1}` : '비움';
+          btn.addEventListener('click', () => {
+            state.layoutType = 'custom';
+            state.activeMask[r][c] = !state.activeMask[r][c];
+            state.seatAssignments = {};
+            saveState();
+            renderCustomLayoutEditor();
+            renderAll();
+          });
+          rowDiv.appendChild(btn);
+        }
+        wrapper.appendChild(rowDiv);
+      }
+
+      grid.appendChild(wrapper);
+    }
+
+    function renderSettingsSecretPanel() {
+      const enabledEl = document.getElementById('settings-secret-enabled');
+      const autoEl = document.getElementById('settings-secret-auto-advance');
+      const nextBadge = document.getElementById('settings-secret-next-badge');
+      const cardsWrap = document.getElementById('settings-secret-cards');
+      if (!enabledEl || !autoEl || !nextBadge || !cardsWrap) return;
+
+      enabledEl.checked = state.secretEnabled;
+      autoEl.checked = state.secretAutoAdvance;
+
+      const effectiveSlot = getEffectiveSecretSlotIndex();
+      if (!state.secretEnabled) {
+        nextBadge.textContent = '▶ 현재 꺼짐 (완전 랜덤)';
+        nextBadge.className = 'px-3 py-1 rounded-xl text-xs bg-stone-200 text-stone-700';
+      } else if (effectiveSlot >= 0) {
+        nextBadge.textContent = `▶ 다음 뽑기: ${effectiveSlot + 1}차 지정안 적용`;
+        nextBadge.className = 'px-3 py-1 rounded-xl text-xs bg-amber-100 text-amber-900';
+      } else if (state.secretNextSlot >= 3) {
+        nextBadge.textContent = '▶ 1~3차 모두 완료 (이후 완전 랜덤)';
+        nextBadge.className = 'px-3 py-1 rounded-xl text-xs bg-stone-200 text-stone-700';
+      } else {
+        nextBadge.textContent = '▶ 지정된 좌석 없음 (완전 랜덤)';
+        nextBadge.className = 'px-3 py-1 rounded-xl text-xs bg-stone-100 text-stone-600';
+      }
+
+      cardsWrap.innerHTML = '';
+      for (let i = 0; i < 3; i++) {
+        const map = getValidSecretMap(i);
+        const names = Object.values(map);
+        const count = names.length;
+        const isNext = state.secretEnabled && effectiveSlot === i;
+        const isDone = state.secretAutoAdvance && i < state.secretNextSlot && count > 0;
+
+        let statusBadge = '<span class="px-2 py-0.5 rounded-lg text-[11px] bg-stone-100 text-stone-500">미지정</span>';
+        if (isNext) {
+          statusBadge = '<span class="px-2 py-0.5 rounded-lg text-[11px] bg-amber-100 text-amber-900">다음 적용</span>';
+        } else if (isDone) {
+          statusBadge = '<span class="px-2 py-0.5 rounded-lg text-[11px] bg-stone-200 text-stone-600">적용 완료</span>';
+        } else if (count > 0) {
+          statusBadge = '<span class="px-2 py-0.5 rounded-lg text-[11px] bg-emerald-100 text-emerald-800">대기 중</span>';
+        }
+
+        const previewNames =
+          count > 0
+            ? names.slice(0, 5).map(escapeHtml).join(', ') + (count > 5 ? ` 외 ${count - 5}명` : '')
+            : '지정된 학생이 없습니다.';
+
+        const card = document.createElement('div');
+        card.className = `p-4 rounded-2xl border-2 bg-white flex flex-col justify-between gap-3 transition ${
+          isNext ? 'border-emerald-500 shadow-sm' : 'border-stone-200'
+        }`;
+        card.innerHTML = `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm text-stone-900">${i + 1}차 지정안</span>
+              ${statusBadge}
+            </div>
+            <p class="text-xs text-emerald-800">지정 인원: <strong>${count}명</strong></p>
+            <p class="text-xs text-stone-500 leading-relaxed min-h-[2.2rem]">${previewNames}</p>
+          </div>
+          <button type="button" data-open-slot="${i}" class="w-full py-2 rounded-xl bg-stone-100 hover:bg-emerald-600 hover:text-white text-stone-800 text-xs transition cursor-pointer">
+            ${count > 0 ? `${i + 1}차 자리 수정하기` : `${i + 1}차 자리 지정하기`}
+          </button>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          openSecretModal(i);
+        });
+        cardsWrap.appendChild(card);
+      }
+    }
+
+    // ==================== 교사 전용 비밀 지정석 모달 로직 ====================
+    let secretSelectedKey = null;
+
+    function openSecretModal(initialSlot = null) {
+      secretSelectedKey = null;
+      if (typeof initialSlot === 'number' && initialSlot >= 0 && initialSlot < 3) {
+        state.secretEditSlot = initialSlot;
+      } else {
+        const effective = getEffectiveSecretSlotIndex();
+        state.secretEditSlot = effective >= 0 ? effective : state.secretNextSlot < 3 ? state.secretNextSlot : 0;
+      }
+      document.getElementById('secret-enabled-toggle').checked = state.secretEnabled;
+      document.getElementById('secret-auto-advance').checked = state.secretAutoAdvance;
+      document.getElementById('secret-picker-bar').classList.add('hidden');
+      document.getElementById('secret-room-code-input').value = state.roomCode;
+
+      renderSecretGrid();
+      const modal = document.getElementById('secret-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSecretModal() {
+      const modal = document.getElementById('secret-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      saveState(true);
+      renderSettingsSecretPanel();
+      renderAll();
+    }
+
+    function updateSecretTabsUI() {
+      const effectiveSlot = getEffectiveSecretSlotIndex();
+
+      document.querySelectorAll('.secret-slot-tab').forEach((tab) => {
+        const slotIdx = parseInt(tab.dataset.slot, 10);
+        const count = Object.keys(getValidSecretMap(slotIdx)).length;
+        const badge = tab.querySelector('.slot-badge');
+        const isDone = state.secretAutoAdvance && slotIdx < state.secretNextSlot && count > 0;
+        if (badge) {
+          badge.textContent = isDone ? `(${count}명·완료)` : `(${count}명)`;
+        }
+
+        if (slotIdx === state.secretEditSlot) {
+          tab.classList.add('border-emerald-600', 'bg-emerald-50', 'text-emerald-900');
+          tab.classList.remove('border-stone-200', 'bg-white', 'text-stone-600');
+        } else {
+          tab.classList.remove('border-emerald-600', 'bg-emerald-50', 'text-emerald-900');
+          tab.classList.add('border-stone-200', 'bg-white', 'text-stone-600');
+        }
+      });
+
+      const nextBadge = document.getElementById('secret-next-indicator');
+      if (!state.secretEnabled) {
+        nextBadge.textContent = '▶ 비밀 배정 꺼짐 (완전 랜덤)';
+        nextBadge.className = 'px-2.5 py-1 rounded-lg bg-stone-200 text-stone-700';
+      } else if (effectiveSlot >= 0) {
+        nextBadge.textContent = `▶ 다음 뽑기: ${effectiveSlot + 1}차 적용`;
+        nextBadge.className = 'px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900';
+      } else if (state.secretNextSlot >= 3) {
+        nextBadge.textContent = '▶ 다음 뽑기: 1~3차 완료 (완전 랜덤)';
+        nextBadge.className = 'px-2.5 py-1 rounded-lg bg-stone-200 text-stone-700';
+      } else {
+        nextBadge.textContent = '▶ 다음 뽑기: 지정된 좌석 없음 (완전 랜덤)';
+        nextBadge.className = 'px-2.5 py-1 rounded-lg bg-stone-100 text-stone-600';
+      }
+
+      const hintEl = document.getElementById('secret-other-slots-hint');
+      const otherNotes = [];
+      for (let i = 0; i < 3; i++) {
+        if (i === state.secretEditSlot) continue;
+        const map = getValidSecretMap(i);
+        const names = Object.values(map);
+        if (names.length > 0) {
+          otherNotes.push(`<strong>${i + 1}차 지정 학생:</strong> ${names.map(escapeHtml).join(', ')}`);
+        }
+      }
+      if (otherNotes.length > 0) {
+        hintEl.innerHTML = `<span>💡</span><span>${otherNotes.join(' &nbsp;|&nbsp; ')}</span>`;
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.classList.add('hidden');
+      }
+    }
+
+    function renderSecretGrid() {
+      updateSecretTabsUI();
+      const grid = document.getElementById('secret-seat-grid');
+      grid.innerHTML = '';
+
+      const validMap = getValidSecretMap(state.secretEditSlot);
+      document.getElementById('secret-assigned-count').textContent = `${state.secretEditSlot + 1}차 지정됨: ${Object.keys(validMap).length}명`;
+
+      const container = document.createElement('div');
+      container.className = 'flex flex-col items-center gap-2 w-full';
+
+      for (let r = 0; r < state.rows; r++) {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'w-full flex items-center justify-center gap-1.5 sm:gap-2';
+        if (state.layoutType === 'groups4' && r > 0 && r % 2 === 0) {
+          rowDiv.classList.add('mt-2.5');
+        }
+
+        for (let c = 0; c < state.cols; c++) {
+          if (
+            (state.layoutType === 'pairs' || state.layoutType === 'groups4') &&
+            c > 0 &&
+            c % 2 === 0
+          ) {
+            const aisle = document.createElement('div');
+            aisle.className = 'w-2 sm:w-4 shrink-0';
+            rowDiv.appendChild(aisle);
+          }
+
+          const active = state.activeMask[r] && state.activeMask[r][c];
+          const key = `${r}-${c}`;
+
+          if (!active) {
+            const empty = document.createElement('div');
+            empty.className = 'flex-1 max-w-[110px] h-14 rounded-xl border border-dashed border-stone-200 bg-stone-100/40';
+            rowDiv.appendChild(empty);
+            continue;
+          }
+
+          const assigned = validMap[key];
+          const isSelected = secretSelectedKey === key;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `flex-1 max-w-[110px] h-14 px-1 rounded-xl border-2 flex flex-col items-center justify-center transition cursor-pointer ${
+            isSelected
+              ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-300'
+              : assigned
+              ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
+              : 'border-stone-300 bg-white hover:border-emerald-400 text-stone-500'
+          }`;
+
+          btn.innerHTML = `
+            <span class="text-[10px] opacity-65">${r + 1}-${c + 1}</span>
+            <span class="text-xs sm:text-sm truncate max-w-full">${assigned ? escapeHtml(assigned) : '랜덤'}</span>
+          `;
+
+          btn.addEventListener('click', () => selectSecretSeat(r, c));
+          rowDiv.appendChild(btn);
+        }
+        container.appendChild(rowDiv);
+      }
+
+      grid.appendChild(container);
+    }
+
+    function selectSecretSeat(r, c) {
+      const key = `${r}-${c}`;
+      secretSelectedKey = key;
+      renderSecretGrid();
+
+      const bar = document.getElementById('secret-picker-bar');
+      bar.classList.remove('hidden');
+      document.getElementById('secret-selected-coord').textContent = `${state.secretEditSlot + 1}차 · ${r + 1}행 ${c + 1}열`;
+
+      const select = document.getElementById('secret-student-select');
+      select.innerHTML = '';
+
+      const validMap = getValidSecretMap(state.secretEditSlot);
+      const currentAssigned = validMap[key] || '';
+
+      state.students.forEach((name) => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        const alreadySeat = Object.entries(validMap).find(([k, v]) => v === name && k !== key);
+        opt.textContent = alreadySeat ? `${name} (현재 차수 다른 자리 지정됨)` : name;
+        if (name === currentAssigned) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
+
+    // ==================== 이벤트 바인딩 ====================
+    function bindEvents() {
+      // 배치 프리셋 빠른 전환
+      document.querySelectorAll('.layout-quick-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (state.isDrawing) return;
+          const type = btn.dataset.layout;
+          if (type === 'custom') {
+            requestPinAccess(() => {
+              state.layoutType = 'custom';
+              saveState();
+              renderAll();
+              openSettingsModal('layout');
+            }, '자유 배치 설정 비밀번호 확인');
+          } else {
+            buildPresetLayout(type, state.studentCount);
+            state.seatAssignments = {};
+            saveState();
+            renderAll();
+          }
+        });
+      });
+
+      // 시점 전환
+      document.getElementById('btn-toggle-view').addEventListener('click', () => {
+        state.viewMode = state.viewMode === 'student' ? 'teacher' : 'student';
+        saveState();
+        renderAll();
+      });
+
+      // 효과음 토글
+      document.getElementById('btn-toggle-sound').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        saveState();
+        renderAll();
+      });
+
+      // 연출 모드 변경
+      document.getElementById('anim-mode-select').addEventListener('change', (e) => {
+        state.animMode = e.target.value;
+        saveState();
+      });
+
+      // 수업 화면 모드
+      document.getElementById('btn-presentation').addEventListener('click', () => {
+        document.body.classList.add('presentation-mode');
+        showToast('수업 화면 모드입니다. ESC 키로 언제든 복귀할 수 있습니다.');
+      });
+      document.getElementById('presentation-exit-btn').addEventListener('click', () => {
+        document.body.classList.remove('presentation-mode');
+      });
+
+      // 인쇄 & PNG 저장
+      document.getElementById('btn-print').addEventListener('click', () => window.print());
+      document.getElementById('btn-save-png').addEventListener('click', exportSeatingToPng);
+
+      // 자리 뽑기, 저장 및 초기화
+      document.getElementById('btn-draw-seats').addEventListener('click', startSeatDraw);
+      document.getElementById('btn-save-seats').addEventListener('click', saveCurrentSeatsExplicitly);
+      document.getElementById('btn-history-save-now').addEventListener('click', saveCurrentSeatsExplicitly);
+      document.getElementById('btn-reset-seats').addEventListener('click', () => {
+        if (state.isDrawing) return;
+        state.seatAssignments = {};
+        state.lastSavedAt = null;
+        saveState(true);
+        renderAll();
+        showToast('좌석이 초기화되었습니다. (저장 기록은 교사 설정에 남아 있습니다.)');
+      });
+
+      // 교사 설정 모달 (비밀번호 보호 적용)
+      document.getElementById('btn-open-settings').addEventListener('click', () => {
+        requestPinAccess(() => openSettingsModal('students'), '교사 설정 비밀번호 확인');
+      });
+      document.getElementById('btn-close-settings').addEventListener('click', closeSettingsModal);
+      document.getElementById('btn-settings-done').addEventListener('click', closeSettingsModal);
+      document.getElementById('settings-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'settings-modal') closeSettingsModal();
+      });
+
+      document.querySelectorAll('.settings-tab').forEach((btn) => {
+        btn.addEventListener('click', () => switchSettingsTab(btn.dataset.tab));
+      });
+
+      // 학생 인원 수 증감
+      document.getElementById('btn-count-minus').addEventListener('click', () => {
+        const input = document.getElementById('input-student-count');
+        input.value = Math.max(10, (parseInt(input.value, 10) || 24) - 1);
+      });
+      document.getElementById('btn-count-plus').addEventListener('click', () => {
+        const input = document.getElementById('input-student-count');
+        input.value = Math.min(40, (parseInt(input.value, 10) || 24) + 1);
+      });
+
+      document.getElementById('textarea-students').addEventListener('input', updateParsedNameCount);
+
+      document.getElementById('btn-fill-numbers').addEventListener('click', () => {
+        const count = Math.min(40, Math.max(10, parseInt(document.getElementById('input-student-count').value, 10) || 24));
+        const list = Array.from({ length: count }, (_, i) => `${i + 1}번`);
+        document.getElementById('textarea-students').value = list.join('\n');
+        updateParsedNameCount();
+      });
+
+      document.getElementById('btn-fill-sample').addEventListener('click', () => {
+        const count = Math.min(40, Math.max(10, parseInt(document.getElementById('input-student-count').value, 10) || 24));
+        document.getElementById('textarea-students').value = SAMPLE_NAMES.slice(0, count).join('\n');
+        updateParsedNameCount();
+      });
+
+      document.getElementById('btn-apply-students').addEventListener('click', applyStudentSettings);
+
+      // 자유 배치 행/열 변경 및 전체 토글
+      document.getElementById('custom-rows-select').addEventListener('change', () => {
+        const r = parseInt(document.getElementById('custom-rows-select').value, 10);
+        const c = parseInt(document.getElementById('custom-cols-select').value, 10);
+        resizeCustomGrid(r, c);
+      });
+      document.getElementById('custom-cols-select').addEventListener('change', () => {
+        const r = parseInt(document.getElementById('custom-rows-select').value, 10);
+        const c = parseInt(document.getElementById('custom-cols-select').value, 10);
+        resizeCustomGrid(r, c);
+      });
+      document.getElementById('btn-custom-fill-all').addEventListener('click', () => {
+        state.layoutType = 'custom';
+        state.activeMask = Array.from({ length: state.rows }, () => Array(state.cols).fill(true));
+        state.seatAssignments = {};
+        saveState();
+        renderCustomLayoutEditor();
+        renderAll();
+      });
+      document.getElementById('btn-custom-clear-all').addEventListener('click', () => {
+        state.layoutType = 'custom';
+        state.activeMask = Array.from({ length: state.rows }, () => Array(state.cols).fill(false));
+        state.seatAssignments = {};
+        saveState();
+        renderCustomLayoutEditor();
+        renderAll();
+      });
+
+      // 비밀 모달 진입 1: 칠판 빠르게 3번 클릭
+      let chalkClickCount = 0;
+      let chalkClickTimer = null;
+      document.getElementById('chalkboard-area').addEventListener('click', () => {
+        chalkClickCount++;
+        if (chalkClickCount === 3) {
+          chalkClickCount = 0;
+          clearTimeout(chalkClickTimer);
+          if (!state.isDrawing) {
+            if (state.pinEnabled && state.pinProtectSecret) {
+              requestPinAccess(() => openSecretModal(), '비밀 지정석 비밀번호 확인');
+            } else {
+              openSecretModal();
+            }
+          }
+        } else {
+          clearTimeout(chalkClickTimer);
+          chalkClickTimer = setTimeout(() => {
+            chalkClickCount = 0;
+          }, 650);
+        }
+      });
+
+      // 비밀 모달 진입 2: Shift + S / ESC로 수업 화면 모드 및 모달 종료
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || '';
+        const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+        if (e.key === 'Escape') {
+          if (!document.getElementById('pin-modal').classList.contains('hidden')) {
+            closePinModal();
+            return;
+          }
+          if (document.body.classList.contains('presentation-mode')) {
+            document.body.classList.remove('presentation-mode');
+          }
+          if (!document.getElementById('secret-modal').classList.contains('hidden')) {
+            closeSecretModal();
+          }
+          if (!document.getElementById('settings-modal').classList.contains('hidden')) {
+            closeSettingsModal();
+          }
+          return;
+        }
+
+        if (!isTyping && e.shiftKey && (e.key === 'S' || e.key === 's')) {
+          e.preventDefault();
+          if (!state.isDrawing) {
+            if (state.pinEnabled && state.pinProtectSecret) {
+              requestPinAccess(() => openSecretModal(), '비밀 지정석 비밀번호 확인');
+            } else {
+              openSecretModal();
+            }
+          }
+        }
+      });
+
+      // 비밀 모달 내부 컨트롤
+      document.getElementById('btn-close-secret').addEventListener('click', closeSecretModal);
+      document.getElementById('btn-secret-done').addEventListener('click', closeSecretModal);
+      document.getElementById('secret-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'secret-modal') closeSecretModal();
+      });
+
+      document.getElementById('secret-enabled-toggle').addEventListener('change', (e) => {
+        state.secretEnabled = e.target.checked;
+        if (state.secretEnabled && state.secretNextSlot >= 3) {
+          state.secretNextSlot = 0;
+        }
+        saveState();
+        updateSecretTabsUI();
+      });
+
+      document.getElementById('secret-auto-advance').addEventListener('change', (e) => {
+        state.secretAutoAdvance = e.target.checked;
+        saveState();
+      });
+
+      // 1차 / 2차 / 3차 지정안 탭 전환
+      document.querySelectorAll('.secret-slot-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          state.secretEditSlot = parseInt(tab.dataset.slot, 10);
+          secretSelectedKey = null;
+          document.getElementById('secret-picker-bar').classList.add('hidden');
+          renderSecretGrid();
+        });
+      });
+
+      // 다음 뽑기 적용 순서를 1차부터 초기화
+      document.getElementById('btn-secret-reset-order').addEventListener('click', () => {
+        state.secretNextSlot = 0;
+        saveState();
+        updateSecretTabsUI();
+        showToast('다음 뽑기부터 1차 지정안 순서로 다시 적용됩니다.', 'success');
+      });
+
+      document.getElementById('btn-secret-assign-confirm').addEventListener('click', () => {
+        if (!secretSelectedKey) return;
+        const selectedStudent = document.getElementById('secret-student-select').value;
+        const currentMap = state.secretSlots[state.secretEditSlot];
+        for (const [k, v] of Object.entries(currentMap)) {
+          if (v === selectedStudent) delete currentMap[k];
+        }
+        currentMap[secretSelectedKey] = selectedStudent;
+        state.secretEnabled = true;
+        if (state.secretNextSlot >= 3 || state.secretNextSlot > state.secretEditSlot) {
+          state.secretNextSlot = state.secretEditSlot;
+        }
+        document.getElementById('secret-enabled-toggle').checked = true;
+        saveState();
+        renderSecretGrid();
+      });
+
+      document.getElementById('btn-secret-assign-remove').addEventListener('click', () => {
+        if (!secretSelectedKey) return;
+        delete state.secretSlots[state.secretEditSlot][secretSelectedKey];
+        saveState();
+        renderSecretGrid();
+      });
+
+      document.getElementById('btn-secret-clear-slot').addEventListener('click', () => {
+        state.secretSlots[state.secretEditSlot] = {};
+        secretSelectedKey = null;
+        document.getElementById('secret-picker-bar').classList.add('hidden');
+        saveState();
+        renderSecretGrid();
+      });
+
+      document.getElementById('btn-secret-clear-all').addEventListener('click', () => {
+        state.secretSlots = [{}, {}, {}];
+        state.secretNextSlot = 0;
+        secretSelectedKey = null;
+        document.getElementById('secret-picker-bar').classList.add('hidden');
+        saveState();
+        renderSecretGrid();
+        showToast('1~3차 지정석이 모두 비워졌습니다.');
+      });
+
+      // 교사 설정 내 지정석(1~3차) 탭 컨트롤
+      document.getElementById('settings-secret-enabled').addEventListener('change', (e) => {
+        state.secretEnabled = e.target.checked;
+        if (state.secretEnabled && state.secretNextSlot >= 3) {
+          state.secretNextSlot = 0;
+        }
+        saveState(true);
+        renderSettingsSecretPanel();
+        updateStealthDotUI();
+      });
+
+      document.getElementById('settings-secret-auto-advance').addEventListener('change', (e) => {
+        state.secretAutoAdvance = e.target.checked;
+        saveState(true);
+        renderSettingsSecretPanel();
+      });
+
+      document.getElementById('btn-settings-secret-reset').addEventListener('click', () => {
+        state.secretNextSlot = 0;
+        saveState(true);
+        renderSettingsSecretPanel();
+        updateStealthDotUI();
+        showToast('다음 뽑기부터 1차 지정안 순서로 다시 시작합니다.', 'success');
+      });
+
+      document.getElementById('btn-open-secret-from-settings').addEventListener('click', () => {
+        openSecretModal();
+      });
+
+      // 기기 자동 연동 (교사 설정 탭)
+      document.getElementById('btn-sync-random-code').addEventListener('click', () => {
+        const rand = `class-${Math.floor(1000 + Math.random() * 9000)}`;
+        document.getElementById('input-sync-room-code').value = rand;
+      });
+
+      document.getElementById('btn-sync-connect').addEventListener('click', () => {
+        const val = document.getElementById('input-sync-room-code').value;
+        switchRoomCode(val);
+      });
+
+      document.getElementById('btn-sync-copy-link').addEventListener('click', async () => {
+        const url = buildPinnedClassUrl(state.roomCode);
+        const ok = await copyTextToClipboard(url);
+        if (ok) {
+          showToast('교실 PC 고정 링크가 복사되었습니다! 즐겨찾기에 한 번만 등록해 두세요.', 'success');
+        } else {
+          showToast('클립보드 복사에 실패했습니다.', 'error');
+        }
+      });
+
+      // 기기 자동 연동 (비밀 지정석 모달)
+      document.getElementById('btn-secret-connect-room').addEventListener('click', () => {
+        const val = document.getElementById('secret-room-code-input').value;
+        switchRoomCode(val);
+      });
+
+      document.getElementById('btn-secret-copy-link').addEventListener('click', async () => {
+        const url = buildPinnedClassUrl(state.roomCode);
+        const ok = await copyTextToClipboard(url);
+        if (ok) {
+          showToast('교실 PC 고정 링크가 복사되었습니다! 이후엔 링크를 옮길 필요 없이 자동 연동됩니다.', 'success');
+        } else {
+          showToast('클립보드 복사에 실패했습니다.', 'error');
+        }
+      });
+
+      // 비밀번호 확인 모달 이벤트
+      document.getElementById('pin-verify-form').addEventListener('submit', verifyPinInput);
+      document.getElementById('btn-close-pin').addEventListener('click', closePinModal);
+      document.getElementById('btn-cancel-pin').addEventListener('click', closePinModal);
+      document.getElementById('pin-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'pin-modal') closePinModal();
+      });
+
+      // 교사 설정 내 비밀번호 잠금/변경 이벤트
+      document.getElementById('toggle-pin-enabled').addEventListener('change', (e) => {
+        state.pinEnabled = e.target.checked;
+        saveState(true);
+        showToast(
+          state.pinEnabled ? '교사 설정 비밀번호 잠금이 켜졌습니다.' : '교사 설정 비밀번호 잠금이 꺼졌습니다.'
+        );
+      });
+
+      document.getElementById('toggle-pin-secret').addEventListener('change', (e) => {
+        state.pinProtectSecret = e.target.checked;
+        saveState(true);
+        showToast(
+          state.pinProtectSecret
+            ? '비밀 지정석 창도 비밀번호로 잠급니다.'
+            : '비밀 지정석 창 비밀번호 확인을 해제했습니다.'
+        );
+      });
+
+      document.getElementById('btn-change-pin').addEventListener('click', handleChangeTeacherPin);
+      document.getElementById('input-pin-confirm').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleChangeTeacherPin();
+        }
+      });
+    }
+
+    // ==================== 앱 초기화 ====================
+    function startApp() {
+      buildPresetLayout('pairs', state.studentCount);
+      bindEvents();
+      renderAll();
+      initCloudSync();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startApp);
+    } else {
+      startApp();
+    }
+  </script>
+</body>
+</html>
